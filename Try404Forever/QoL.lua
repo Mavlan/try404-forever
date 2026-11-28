@@ -29,7 +29,9 @@ local DEFAULTS = {
   tipMousePos = "BOTTOMRIGHT", -- position preset, the feature itself remains off by default
   junkKey = "alt-right", -- key used to mark junk
   ahScan = true, gvMode = "overall", tentWhisperCN = false,
+  dungeonPosition = true,
   runTracker = true, -- dungeon and raid tracker
+  ahSource = "auto",
   hideAppearance = false, -- hide "You haven't collected this appearance" in item tooltips: off (user 01.11.)
   questSellCoin = false, -- gold coin on the quest reward with the best sell price: on (user 02.11.)
   infoBarScale = 100, -- info bar size in % (6.2.2, slider; 100 = as before)
@@ -118,6 +120,9 @@ QoL.JUNK_KEY_OPTIONS = { { key = "alt-right", label = N"Alt + right-click" }, { 
   { key = "shift-alt-right", label = N"Shift + Alt + right-click" } }
 -- Gear Value in tooltips: which % it shows (6.2.13, user 20.11.: drop-down "item<>item, overall, both"; default "Overall" =
 -- as players had it): % of the replaced item, % of the whole gear, or both ("65% (overall 6%)")
+-- auction prices (6.4.0-beta1, user 27.11.: "ein Schalter in QOL Auto/TSM/Auctionator"), see SkillUp.lua SU.AHPriceSrc
+QoL.AH_SOURCE_OPTIONS = { { key = "auto", label = N"Auto (the fresher price)" }, { key = "tsm", label = "TSM" },
+  { key = "auctionator", label = "Auctionator" } }
 QoL.GV_MODE_OPTIONS = { { key = "overall", label = N"Whole gear" }, { key = "item", label = N"Item against item" },
   { key = "both", label = N"Both" } }
 QoL.JUNK_KEYS = { ["alt-right"] = { alt = true, b = "RightButton" }, ["ctrl-right"] = { ctrl = true, b = "RightButton" },
@@ -2386,7 +2391,7 @@ local function addItemLines(tt, link)
   local id = tonumber(link:match("item:(%d+)"))
   if not id then return end
   -- right under Auctionator's "Vendor" / "Auction" lines, in their look (only with Auctionator: the prices come from it)
-  if QoL.Get("deValue") and FLT.SkillUp and FLT.SkillUp.HasAuctionator() then
+  if QoL.Get("deValue") and FLT.SkillUp and FLT.SkillUp.HasAHPrices() then
     pcall(QoL.DisenchantLine, tt, id)
   end
   if QoL.Get("bossDrops") then

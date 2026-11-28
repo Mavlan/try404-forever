@@ -16,6 +16,9 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
+  ahSource = "6.4.0",
+  dungeonPos = "6.4.0",
+  miniDungeonMap = "6.4.0",
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -553,6 +556,8 @@ local function createQoLPanel(parent)
     refreshers[#refreshers + 1] = show
     newTag(r, r.label, "junkList")
   end
+  -- 6.4.0-beta1 (user 27.11.: TSM as well as Auctionator, "Auto/TSM/Auctionator")
+  choice(g, N"Auction prices from", N"Where OneForAll takes auction house prices from: Auctionator or TradeSkillMaster.", N"Used by the Skill-Up Helper, Profit, the Crafting List, the Disenchant value, the loot value of the dungeon tracker, Cheap Upgrades and the Favor calculator. Auto: the fresher price - Auctionator's when you scanned with it within the last hour, else TSM's (its desktop app brings new prices about every hour). TSM / Auctionator: that one first, the other when it has no price. Shopping lists go to Auctionator, or as a search to paste into TSM's Browse tab.", "ahSource", Q.AH_SOURCE_OPTIONS)
   -- 6.2.13-beta19 (user 21.11.: on by default; off = only the button in the auction house is gone)
   check(g, N"Cheap Upgrade Scan button", N"A button in the auction house that scans it for Armory > Cheap Upgrades.", N"Reads the whole auction house (Blizzard's full scan, once every 15 minutes) and keeps the cheapest price of every Bind on Equip piece of gear, items with a random bonus (\"of the Eagle\") each with their own price - Auctionator has only one price per item. Off: no button, nothing is read; the Cheap Upgrades then use Auctionator's prices.", "ahScan")
   g = group(c, N"Full bags")
@@ -697,7 +702,7 @@ local function createQoLPanel(parent)
   check(g, N"Short green stats", N"Long \"Equip:\" lines as short stats, e.g. \"+1% Hit\".", N"\"Equip: Improves your chance to hit by 1%.\" becomes \"+1% Hit\", spell damage and healing get a line each, and \"Enchanted:\" lines put the number first. Lines it does not know stay as they are. Hover the item again after switching.", "shortStats")
   check(g, N"Hide \"appearance not collected\"", N"No more blue \"You haven't collected this appearance\" line on items.", N"Also hides \"You've collected this appearance, but not from this item\". Hover the item again after switching.", "hideAppearance")
   -- off until the user decides (CLAUDE.md "Fixed rules"), 6.2.6-beta33
-  check(g, N"Disenchant value", N"What an item is worth disenchanted, at auction house prices.", N"Needs Auctionator (the prices come from it); without it the line stays away. Green, blue and purple weapons and armor: the dust, essences and shards it usually gives, from the known disenchant chances by quality and item level - an estimate.", "deValue")
+  check(g, N"Disenchant value", N"What an item is worth disenchanted, at auction house prices.", N"Needs Auctionator or TSM (the prices come from them); without them the line stays away. Green, blue and purple weapons and armor: the dust, essences and shards it usually gives, from the known disenchant chances by quality and item level - an estimate.", "deValue")
   check(g, N"Recipes: who knows it", N"Whether you, an alt or a guild member knows a recipe.", nil, "recipeTip")
   check(g, N"Disable automatic compare tooltip", N"Hold Shift to see your equipped item next to the tooltip.", N"Item tooltips no longer show your equipped item next to them automatically.", nil, nil,
     function() return Q.GetCompareShift() end, function(v) Q.SetCompareShift(v) end)
@@ -825,6 +830,9 @@ local function createQoLPanel(parent)
   end
   check(g, N"Zone level range", N"The zone's level range at the top right of the world map and when you hover a zone.", N"At the top right of a zone map, and behind the zone name when you hover a zone on the continent map. Gold: your level, red: still too low, grey: you are above it.", "mapZoneLevel")
   g = group(c, N"Dungeons")
+  local dungeonPositionRow = check(g, N"Show my position on dungeon maps", N"Show your position on supported dungeon maps.", N"Uses navigation tracking while inside a dungeon; turn this off to stop locating and restore your tracked target.", nil, nil,
+    function() return Q.Get("dungeonPosition") ~= false end,
+    function(v) Q.Set("dungeonPosition", v and true or false); if FLT.RefreshDungeonPosition then FLT.RefreshDungeonPosition() end end)
   -- moved from Settings (5.6.8, user 22.10.); on by default: only an explicit "off" turns it off
   check(g, N"Dungeon map on M", N"Inside a dungeon, M opens OneForAll's dungeon map.", N"Inside a dungeon that has a map, the world map key (M) opens OneForAll's dungeon map instead of the world map. Press it again to close. Takes effect outside combat.", nil, nil,
     function() return type(OneForAllDB) == "table" and OneForAllDB.dungeonMapKey == true end,
@@ -1132,7 +1140,14 @@ local function createQoLPanel(parent)
   end
   selectCat("iface")
   -- open one group from elsewhere (the Noteworthy changes buttons, 6.2.2)
-  UI.QoLSelect = function(key) if search ~= "" then searchBox:SetText("") end; selectCat(key) end
+  UI.QoLSelect = function(key, target)
+    if search ~= "" then searchBox:SetText("") end
+    selectCat(key)
+    if key == "map" and target == "dungeonPosition" and sf.SetVerticalScroll then
+      local _, _, _, _, y = dungeonPositionRow:GetPoint()
+      if y then sf:SetVerticalScroll(math.max(0, -(y or 0) - 15)) end
+    end
+  end
 
   panel:SetScript("OnShow", function() for _, f in ipairs(refreshers) do f() end; updateCounts() end)
   panel:SetScript("OnHide", function() UI.CloseDropDown(); if neverMenu then neverMenu:Hide() end end)

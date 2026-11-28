@@ -1286,6 +1286,57 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
   f:Show()
 end
 
+local function copyBox(parent, w, h, multi)
+  local box
+  if multi then
+    local sf = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate"))
+    sf:SetSize(w, h)
+    box = CreateFrame("EditBox", nil, sf); box:SetMultiLine(true); box:SetWidth(w - 4)
+    sf:SetScrollChild(box)
+    local bg = makeTexture(sf, "BACKGROUND", 0.02, 0.02, 0.03, 0.85); bg:SetPoint("TOPLEFT", -4, 4); bg:SetPoint("BOTTOMRIGHT", 4, -4)
+    box.holder = sf
+  else
+    box = FLT.SkinBlizz(CreateFrame("EditBox", nil, parent, "InputBoxTemplate")); box:SetSize(w, h)
+    box.holder = box
+  end
+  box:SetAutoFocus(false); box:SetFontObject("GameFontHighlightSmall")
+  box:SetScript("OnTextChanged", function(b, user) if user then b:SetText(b.value or ""); b:HighlightText() end end)
+  box:SetScript("OnEditFocusGained", function(b) b:HighlightText() end)
+  box:SetScript("OnMouseUp", function(b) b:SetFocus(); b:HighlightText() end)
+  box:SetScript("OnEscapePressed", function() parent:Hide() end)
+  function box:SetValue(t) self.value = t; self:SetText(t); self:SetCursorPosition(0) end
+  return box
+end
+
+-- TSM shopping search (6.4.0-beta1): TSM has no shopping list API, so the list is shown as one TSM search to copy
+-- ("Name/exact/x20;Name/exact/x5") - pasted into the search bar of TSM's Browse tab it finds them all
+local tsmFrame
+function UI.ShowTSMSearch(text, listName)
+  if not tsmFrame then
+    local f = CreateFrame("Frame", "OneForAllTSMSearch", UIParent)
+    f:SetSize(440, 250); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
+    f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    UI.FramedPanel(f)
+    for _, t in ipairs(OrnateFrame(f, f, 16, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
+    local close = UI.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
+    f.title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); f.title:SetPoint("TOP", 0, -20)
+    f.title:SetTextColor(FLT.TextC(1, 0.82, 0.20))
+    local tx = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); tx:SetPoint("TOP", 0, -46); tx:SetWidth(390)
+    tx:SetJustifyH("CENTER")
+    tx:SetText(L["Copy the search (Ctrl+C), then at the auction house open TSM's Browse tab, paste it into the search bar and press Enter."])
+    f.box = copyBox(f, 384, 96, true); f.box.holder:SetPoint("TOPLEFT", 28, -92)
+    local ok = GoldButton(f, L["Close"], 110, 26, nil, 13); ok:SetPoint("BOTTOM", 0, 16)
+    ok:SetScript("OnClick", function() f:Hide() end)
+    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllTSMSearch") end
+    tsmFrame = f
+  end
+  tsmFrame.title:SetText(listName and (L["TSM shopping search"] .. ": " .. listName) or L["TSM shopping search"])
+  tsmFrame.box:SetValue(text or "")
+  tsmFrame:Show()
+  tsmFrame.box:SetFocus(); tsmFrame.box:HighlightText()
+  return true
+end
 -- Shared drop-down list (one at a time); a click outside closes it.
 -- options = { {key=, label=[, checked=][, remove=][, header=]}, ... }; the current one (or every o.checked) gets a check mark.
 -- width: list width (default: the owner's width).

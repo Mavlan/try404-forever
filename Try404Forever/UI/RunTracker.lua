@@ -702,7 +702,7 @@ local lvRun, lvN, lvMode, lvVal
 function RT.LootValue(c)
   local cf = cfg()
   if not (cf.lootValue and c) then return nil end
-  local ah = cf.lootAH and FLT.SkillUp and FLT.SkillUp.HasAuctionator and FLT.SkillUp.HasAuctionator() or false
+  local ah = cf.lootAH and FLT.SkillUp and FLT.SkillUp.HasAHPrices and FLT.SkillUp.HasAHPrices() or false -- 6.4.0: or TSM
   if lvRun == c and lvN == (c.itemsN or 0) and lvMode == ah then return lvVal end
   local v, missing = 0, false
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -1321,7 +1321,7 @@ local function build()
           if key == "rollsBtnHide" and FLT.LootRolls then FLT.LootRolls.ApplyButton() end
           if key == "rollsNoGreen" and FLT.LootRolls then FLT.LootRolls._refresh(); FLT.LootRolls.Rearm() end
           if key == "lootValue" and checks.lootAH then
-            checks.lootAH:SetEnabled(self:GetChecked() and FLT.SkillUp and FLT.SkillUp.HasAuctionator and FLT.SkillUp.HasAuctionator() or false)
+            checks.lootAH:SetEnabled(self:GetChecked() and FLT.SkillUp and FLT.SkillUp.HasAHPrices and FLT.SkillUp.HasAHPrices() or false)
           end
           RT.Layout()
         end)
@@ -1349,7 +1349,7 @@ local function build()
         function(val) cfg().bgAlpha = val / 100; applyBG() end)
       -- right: gold and the loot rolls list (6.2.17-beta10, user 24.11.: "autohide after X seconds, und always show aktuellen roll")
       section(2, L["Gold"])
-      check(2, "lootValue", L["Add loot value to gold"]); check(2, "lootAH", L["Use auction prices (Auctionator)"])
+      check(2, "lootValue", L["Add loot value to gold"]); check(2, "lootAH", L["Use auction prices (Auctionator / TSM)"])
       ys[2] = ys[2] - 6
       section(2, L["Loot rolls"])
       check(2, "rollsAuto", L["Always show the current loot roll"])
@@ -1388,7 +1388,7 @@ local function build()
     pop.alpha:SetValue(math.floor((cfg().bgAlpha or 0.85) * 100 + 0.5))
     pop.rollsHide:SetValue(tonumber(cfg().rollsHide) or 0)
     pop.newRun:SetEnabled(RT.active and not RT.testRun and true or false)
-    local atr = FLT.SkillUp and FLT.SkillUp.HasAuctionator and FLT.SkillUp.HasAuctionator() or false
+    local atr = FLT.SkillUp and FLT.SkillUp.HasAHPrices and FLT.SkillUp.HasAHPrices() or false
     pop.checks.lootAH:SetEnabled(atr and cfg().lootValue and true or false)
     pop:Show()
   end

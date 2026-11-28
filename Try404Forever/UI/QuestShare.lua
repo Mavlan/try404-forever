@@ -76,6 +76,12 @@ local function findCurrentDungeon()
   if not inInstance or (instanceType ~= "party" and instanceType ~= "raid") then return nil end
   local name, _, _, _, _, _, _, instanceID = GetInstanceInfo()
   local wanted = normalize(name)
+  -- A current measured position can distinguish the Scarlet wings, whose
+  -- instance ID and entrance-area name otherwise look identical.
+  if instanceID == 189 and FLT.DungeonPosition and FLT.DungeonPosition.GetDetectedDungeon then
+    local measured=FLT.DungeonPosition.GetDetectedDungeon()
+    if measured then return measured,true end
+  end
   -- Scarlet Monastery wings share one instance ID: tell them apart by the map.
   local uiMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   local byID
@@ -85,6 +91,23 @@ local function findCurrentDungeon()
   if rt and rt.WingDungeon and instanceID then tw, twSure = rt.WingDungeon(instanceID) end
   if tw and twSure then return tw, true end
   local wing = SM_WINGS[(GetMinimapZoneText and GetMinimapZoneText()) or ""] or SM_WINGS[(GetSubZoneText and GetSubZoneText()) or ""]
+  -- Match the localized room names from the existing dungeon navigation data.
+  if not wing and instanceID == 189 and FLT.DUNGEON_NAV then
+    local mini, sub = GetMinimapZoneText and GetMinimapZoneText(), GetSubZoneText and GetSubZoneText()
+    if issecretvalue and issecretvalue(mini) then mini=nil end
+    if issecretvalue and issecretvalue(sub) then sub=nil end
+    local names = { ["Scarlet Monastery: Graveyard"]="smgy", ["Scarlet Monastery: Armory"]="smarm", ["Scarlet Monastery: Library"]="smlib", ["Scarlet Monastery: Cathedral"]="smcath" }
+    for dungeonName, key in pairs(names) do
+      local nav=FLT.DUNGEON_NAV[dungeonName]
+      for _, room in ipairs(nav and nav.rooms or {}) do
+        for i=1,3 do
+          if room[i] and room[i] ~= "" and (room[i] == mini or room[i] == sub) then wing=key;break end
+        end
+        if wing then break end
+      end
+      if wing then break end
+    end
+  end
   for _, d in ipairs(FLT.DUNGEONS or {}) do
     if d.instanceID and instanceID and d.instanceID == instanceID then
       if d.uiMaps and uiMap then

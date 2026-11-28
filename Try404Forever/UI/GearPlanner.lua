@@ -2149,7 +2149,7 @@ function UI.CreateGearPlanner(parent)
     elseif #list == 0 and tab == "cheap" and search == "" then
       local SU = FLT.SkillUp
       local AS = FLT.AHScan
-      empty:SetText(not (SU and SU.HasAuctionator and SU.HasAuctionator()) and not (AS and AS.Data()) and L["Needs auction house prices: click \"Cheap Upgrade Scan\" in the auction house (or use Auctionator)."]
+      empty:SetText(not (SU and SU.HasAHPrices and SU.HasAHPrices()) and not (AS and AS.Data()) and L["Needs auction house prices: click \"Cheap Upgrade Scan\" in the auction house (or use Auctionator / TSM)."]
         or string.format(L["No cheap upgrade up to %s for this in your level range.\nClick \"Cheap Upgrade Scan\" in the auction house for fresh prices, or raise the highest price."], money(cheapCopper())))
       empty:Show()
     elseif #list == 0 then

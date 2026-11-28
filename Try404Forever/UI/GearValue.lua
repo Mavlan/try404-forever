@@ -363,6 +363,76 @@ local function setDelta(id, slots)
   return d
 end
 
+-- Two-hander worn, one-hand item looked at (6.4.0-beta4, user 27.11.: "als hunter eine zweihandwaffe ... vergleichen gegen 2x
+-- 1-hand waffe"): the item alone against the whole two-hander could only lose. The best partner for the other hand from the bags
+-- (a second one-hand weapon for dual wielders, else a shield / held item; for an off-hand item a main-hand weapon) makes a pair,
+-- and the pair is compared with the two-hander. Bags and bank (6.4.0-beta5, user 27.11.: "es sollte auch die bank geprueft werden"):
+-- the bank from Core.lua's snapshot of the last bank visit (FLT.bankItems, item IDs only - a random suffix there counts without
+-- its stats); listed again after bag / bank changes, only when such a comparison is asked for.
+local OH_LOC = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
+local HAND_LOC = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+local bagHands, bagDirty = {}, true -- { id, link, loc } of one-hand weapons, shields and held items in the bags
+local getNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+local getBagLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
+local function bagList()
+  if not bagDirty then return bagHands end
+  bagDirty = false
+  wipe(bagHands)
+  if not (getNumSlots and getBagLink) then return bagHands end
+  for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+    for i = 1, tonumber(getNumSlots(bag)) or 0 do
+      local link = getBagLink(bag, i)
+      if FLT.Str then link = FLT.Str(link) end
+      local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+      local loc = id and select(4, GetItemInfoInstant(id))
+      if loc and HAND_LOC[loc] then bagHands[#bagHands + 1] = { id = id, link = bare(link), loc = loc } end
+    end
+  end
+  for id in pairs(FLT.bankItems or {}) do
+    local loc = type(id) == "number" and select(4, GetItemInfoInstant(id))
+    if loc and HAND_LOC[loc] then bagHands[#bagHands + 1] = { id = id, loc = loc, bank = true } end
+  end
+  return bagHands
+end
+local function dualWield()
+  if not (FLT.CanDualWield and FLT.CanDualWield()) then return false end
+  if IsPlayerSpell then return IsPlayerSpell(674) and true or false end -- Dual Wield (warriors / hunters learn it at 20)
+  return (UnitLevel and UnitLevel("player") or 0) >= 20
+end
+-- can an item of this kind go into the hand (16 main, 17 off)?
+local function fits(loc, hand, dw)
+  if hand == 16 then return loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONMAINHAND" end
+  if loc == "INVTYPE_SHIELD" or loc == "INVTYPE_HOLDABLE" then return true end
+  return dw and (loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND") or false
+end
+-- the best pair with the item: value, the partner's ID (nil = none in bags / bank), the hand the partner goes to, true when
+-- the partner lies in the bank
+local function bestPair(id, loc, link)
+  local dw = dualWield()
+  local best, bestP, bestHand, bestBank
+  for _, hand in ipairs({ 16, 17 }) do
+    if fits(loc, hand, dw) then
+      local v = itemValue(id, hand, link)
+      if v then
+        local other = hand == 16 and 17 or 16
+        local pv, pid, pbank = 0, nil, nil
+        for _, e in ipairs(bagList()) do
+          if fits(e.loc, other, dw) and (e.id ~= id or (GetItemCount and GetItemCount(e.id, true) or 0) >= 2) then
+            local _, _, _, l2, _, c2, s2 = GetItemInfoInstant(e.id)
+            if FLT.GearCanUse(l2, c2, s2) and forMyClass(e.id) then
+              local ev = itemValue(e.id, other, e.link)
+              if ev and ev > pv then pv, pid, pbank = ev, e.id, e.bank end
+            end
+          end
+        end
+        if not best or v + pv > best then best, bestP, bestHand, bestBank = v + pv, pid, other, pbank end
+      end
+    end
+  end
+  return best, bestP, bestHand, bestBank
+end
+GV._bagDirty = function() bagDirty = true end -- tests
+
 -- Value of an item and the change against what is worn: value, delta (nil = no data yet / not gear). With the link the
 -- random bonus counts (user 05.11.: "... of the Bear" in the bags was valued without its stats - always a downgrade)
 function GV.Upgrade(id, link)
@@ -379,11 +449,18 @@ function GV.Upgrade(id, link)
   for _, s in ipairs(slots) do
     if GetInventoryItemID and GetInventoryItemID("player", s) == id then return v, 0, true end
   end
-  -- with a two-hander worn an off-hand item (shield, held item, off-hand weapon) has nothing to compare with - it would
-  -- always be "slot empty" (user 06.11.: every shield an upgrade): no Value
-  if loc == "INVTYPE_SHIELD" or loc == "INVTYPE_HOLDABLE" or loc == "INVTYPE_WEAPONOFFHAND" then
+  -- a two-hander worn: a one-hand item is compared as a pair with the best partner from the bags (6.4.0-beta4, see bestPair);
+  -- 8th value = the partner's ID (nil = none), 9th = its hand. An off-hand item without a main-hand partner has nothing to
+  -- compare with - it would always be "slot empty" (user 06.11.: every shield an upgrade): no Value
+  if HAND_LOC[loc] then
     local mh = GetInventoryItemID and GetInventoryItemID("player", 16)
-    if mh and select(4, GetItemInfoInstant(mh)) == "INVTYPE_2HWEAPON" then return v end
+    if mh and select(4, GetItemInfoInstant(mh)) == "INVTYPE_2HWEAPON" then
+      local pair, partner, hand, inBank = bestPair(id, loc, link)
+      if not pair or (OH_LOC[loc] and not partner) then return v end
+      local base2 = wornValue(16)
+      if not base2 then return v end
+      return pair, pair - base2, false, base2, nil, setDelta(id, { 16, 17 }), true, partner, hand, inBank
+    end
   end
   local base, replaced, cover
   if loc == "INVTYPE_2HWEAPON" then
@@ -461,7 +538,7 @@ local function kindOf(d, tot)
   return "same"
 end
 function GV.Change(id, link)
-  local v, d, equipped, base, replaced, sd, wornThere = GV.Upgrade(id, link)
+  local v, d, equipped, base, replaced, sd, wornThere, partner, hand, inBank = GV.Upgrade(id, link)
   if not v then return nil end
   if equipped then return "worn" end
   if not d then return nil end
@@ -477,8 +554,12 @@ function GV.Change(id, link)
   local sKind, sPct
   if sd and sd ~= 0 then sKind, sPct = kindOf(d + sd, tot) end
   -- 7th / 8th value (6.2.13): the same change in % of the replaced item (QoL "Gear Value shows": item against item / both)
+  -- 10th / 11th value (6.4.0-beta4): a two-hander worn - the off-hand partner of the pair from the bags and its hand, or
+  -- false when a one-hand weapon was compared alone (no partner)
+  local pairNote = nil
+  if hand then pairNote = partner or false end
   return kind, pct, kind == "up" and replaced or nil, sKind, sPct, sd, math.abs(d) / base * 100,
-    sd and sd ~= 0 and math.abs(d + sd) / base * 100 or nil
+    sd and sd ~= 0 and math.abs(d + sd) / base * 100 or nil, nil, pairNote, hand, inBank
 end
 
 -- own arrows (tools/art/arrows.py); the client's Arrow-Up-Up was tiny and odd in the tooltip (beta10)
@@ -494,13 +575,25 @@ GV.WISH = OFA .. "|T" .. ASSET .. "icon_star:16:16:0:0:64:64:0:64:0:64:255:209:6
 function GV.TooltipLine(tt, id, itemLink)
   local _, _, _, loc, _, cid, sub = GetItemInfoInstant(id)
   if not (loc and FLT.GEAR_LOC_SLOTS and FLT.GEAR_LOC_SLOTS[loc]) or not FLT.GearCanUse(loc, cid, sub) then return end
-  local kind, pct, slot, sKind, sPct, sd, iPct, siPct, wornThere = GV.Change(id, itemLink)
+  local kind, pct, slot, sKind, sPct, sd, iPct, siPct, wornThere, partner, hand, inBank = GV.Change(id, itemLink)
   local mode = FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gvMode") or "overall"
   -- with two slots (rings, trinkets, dual wield): which worn item it is compared with (user 17.10.)
   -- only for upgrades: a downgrade replaces nothing (user 22.10.)
   local link = kind == "up" and slot and GetInventoryItemLink("player", slot)
   local which = link and link:match("%[(.-)%]")
   which = which and ("  |cffb0b0b0" .. string.format(L["(replaces %s)"], which) .. "|r") or ""
+  -- two-hander worn (6.4.0-beta4): with which item from the bags the pair was compared, or that it was compared alone
+  if partner then
+    local pn = (GetItemInfo and GetItemInfo(partner)) or ("item:" .. partner)
+    if inBank then pn = string.format(L["%s from your bank"], pn) end
+    which = "  |cffb0b0b0" .. string.format(hand == 16 and L["(with %s in the main hand, against your two-hander)"] or L["(with %s in the off hand, against your two-hander)"], pn) .. "|r"
+  elseif partner == false then
+    which = "  |cffb0b0b0" .. L["(alone against your two-hander - nothing for the other hand in your bags or bank)"] .. "|r"
+  end
+  local function note(extra)
+    local t = extra and extra:gsub("^%s+", "")
+    if t and t ~= "" then tt:AddLine("      " .. t, 0.69, 0.69, 0.69, true) end -- wraps to the tooltip width
+  end
   -- ip: % of the replaced item; mode "item" shows it instead, "both" first with the whole gear's in brackets (6.2.13)
   local function line(k, p, extra, ip)
     -- only an upgrade or a downgrade has a line ("same" has no %: with "Both" it asked GV.Pct(nil) - 6.2.14-beta2, user 22.11.)
@@ -508,8 +601,10 @@ function GV.TooltipLine(tt, id, itemLink)
     local shown, more = p, ""
     if ip and mode == "item" then shown = ip
     elseif ip and mode == "both" then shown, more = ip, " " .. string.format(L["(overall %s%%)"], GV.Pct(p)) end
-    if k == "up" then tt:AddLine(UP .. string.format(L["Upgrade: %s%%"], GV.Pct(shown)) .. more .. extra, 0.25, 1, 0.25)
-    elseif k == "down" then tt:AddLine(DOWN .. string.format(L["Downgrade: %s%%"], GV.Pct(shown)) .. more .. extra, 1, 0.3, 0.3) end
+    if k == "up" then tt:AddLine(UP .. string.format(L["Upgrade: %s%%"], GV.Pct(shown)) .. more, 0.25, 1, 0.25)
+    elseif k == "down" then tt:AddLine(DOWN .. string.format(L["Downgrade: %s%%"], GV.Pct(shown)) .. more, 1, 0.3, 0.3) end
+    -- the grey note in brackets on its own line below (6.4.0-beta5, user 27.11.: "sonst wird der tooltip so gross")
+    note(extra)
   end
   if kind == "new" then
     -- no "item against item" here: against a Value of 0 there is no %; the whole gear's % when there is one
@@ -557,8 +652,10 @@ end
 -- refresh: talents / level change the weights, gear changes the worn values
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED",
-  "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_EQUIPMENT_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+  "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+  "PLAYERBANKSLOTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_EQUIPMENT_CHANGED" then resetWorn(); setWorn = nil else W = nil; GV.gen = (GV.gen or 0) + 1 end
+  if event == "BAG_UPDATE_DELAYED" or event:find("BANK") then bagDirty = true; return end -- only marks the list (bestPair) old
+  if event == "PLAYER_EQUIPMENT_CHANGED" then resetWorn(); setWorn = nil; bagDirty = true else W = nil; GV.gen = (GV.gen or 0) + 1 end
 end)
-GV._reset = function() W = nil; setWorn = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK) end -- tests
+GV._reset = function() W = nil; setWorn = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); bagDirty = true end -- tests

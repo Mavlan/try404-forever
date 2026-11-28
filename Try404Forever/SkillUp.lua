@@ -2,7 +2,7 @@ local _, FLT = ...
 
 -- Skill-Up Helper (6.2.6, user 12.11.2026; Tailoring pilot, all crafting professions since beta15): the cheapest way
 -- from the current skill to a target.
--- Prices: Auctionator's public API (if installed), vendor prices (seen at a merchant > Data/ProfessionFees.lua from the
+-- Prices: Auctionator's public API or TSM's (TSM_API, 6.4.0; whichever is installed - see SU.AHPrice), vendor prices (seen at a merchant > Data/ProfessionFees.lua from the
 -- client), trainer fees (seen at the trainer > CMaNGOS data). Materials you have (bags, bank, other characters - the
 -- Crafting List's stock) count as free (user's choice 1). Resale value is shown, never counted (choice 2).
 -- The plan picks per skill point the recipe with the lowest expected cost (chance per craft: orange 1, then falling
@@ -25,8 +25,76 @@ local GetItemCount = GetItemCount or (C_Item and C_Item.GetItemCount)
 local function atr() local a = type(Auctionator) == "table" and Auctionator.API and Auctionator.API.v1; return type(a) == "table" and a or nil end
 function SU.HasAuctionator() local a = atr(); return a and type(a.GetAuctionPriceByItemID) == "function" or false end
 local function call(fn, ...) if type(fn) ~= "function" then return nil end local ok, v = pcall(fn, ...); if ok then return v end end
-function SU.AHPrice(id) local a = atr(); local p = a and call(a.GetAuctionPriceByItemID, CALLER, id); return type(p) == "number" and p > 0 and p or nil end
+local function atrPrice(id) local a = atr(); local p = a and call(a.GetAuctionPriceByItemID, CALLER, id); return type(p) == "number" and p > 0 and p or nil end
 function SU.AHAge(id) local a = atr(); local d = a and call(a.GetAuctionAgeByItemID, CALLER, id); return type(d) == "number" and d or nil end
+-- TradeSkillMaster (6.4.0-beta1, user 27.11.2026: "alles was auctionator kann sollte auch tsm koennen. es gibt viele leute die
+-- haben kein auctionator aber tsm"): TSM_API.GetCustomPriceValue("DBMinBuyout", "i:<id>") - the cheapest buyout of the TSM
+-- app's last auction house snapshot (user: "Mindestpreis"), DBMarket when there is none. TSM_API raises an error on unknown
+-- keys, so it is read with rawget; without the TSM desktop app the DB sources give nothing.
+local function tsm()
+  local t = rawget(_G, "TSM_API")
+  return type(t) == "table" and type(rawget(t, "GetCustomPriceValue")) == "function" and t or nil
+end
+function SU.HasTSM() return tsm() and true or false end
+function SU.HasAHPrices() return SU.HasAuctionator() or SU.HasTSM() end
+local tsmKey = {} -- "i:<id>" built once per item (hot loops: Profit, Skill-Up plan)
+local function tsmPrice(id)
+  local t = tsm()
+  if not t or type(id) ~= "number" then return nil end
+  local k = tsmKey[id]
+  if not k then k = "i:" .. id; tsmKey[id] = k end
+  local p = call(t.GetCustomPriceValue, "DBMinBuyout", k)
+  if not (type(p) == "number" and p > 0) then p = call(t.GetCustomPriceValue, "DBMarket", k) end
+  return type(p) == "number" and p > 0 and p or nil
+end
+-- which one counts (QoL "ahSource"): "auto" (user: "falls beide der aktuellere Preis") = Auctionator's price when it was seen
+-- today and Auctionator scanned within the last hour (the TSM app's snapshot is about an hour old at most), else TSM's, else
+-- Auctionator's older one; "tsm" / "auctionator" = that one first, the other when it has no price.
+local lastScanAt, lastScanT = -100, nil
+local function freshAtr()
+  local now = GetTime and GetTime() or 0
+  if now - lastScanAt > 5 then lastScanAt, lastScanT = now, SU.LastScan and SU.LastScan() or nil end
+  return lastScanT and time and time() - lastScanT < 3600
+end
+local function mode()
+  local q = FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("ahSource")
+  return (q == "tsm" or q == "auctionator") and q or "auto"
+end
+-- price and where it came from ("auctionator" / "tsm"), nil when neither knows the item
+function SU.AHPriceSrc(id)
+  local m = mode()
+  if m == "tsm" then
+    local p = tsmPrice(id); if p then return p, "tsm" end
+    p = atrPrice(id); return p, p and "auctionator" or nil
+  end
+  local a = atrPrice(id)
+  if m == "auctionator" then
+    if a then return a, "auctionator" end
+    local p = tsmPrice(id); return p, p and "tsm" or nil
+  end
+  if a and SU.AHAge(id) == 0 and freshAtr() then return a, "auctionator" end
+  local p = tsmPrice(id); if p then return p, "tsm" end
+  return a, a and "auctionator" or nil
+end
+function SU.AHPrice(id) local p = SU.AHPriceSrc(id); return p end
+-- 6.4.0-beta2 (user 27.11.: switching "Auction prices from" with the Crafting List or Professions open changed their button only
+-- after a reload): open pages that show prices or the list button register here and are painted again on a switch
+local srcCB = {}
+function SU.OnSourceChange(fn) srcCB[#srcCB + 1] = fn end
+function SU.SourceChanged()
+  lastScanAt = -100
+  for _, fn in ipairs(srcCB) do pcall(fn) end
+  if SU._onDB then SU._onDB() end -- the Skill-Up page (and its guide)
+  if SU.RefreshGuide then pcall(SU.RefreshGuide) end -- the guide on its own (the page closed)
+end
+if FLT.QoL and FLT.QoL.On then FLT.QoL.On("ahSource", SU.SourceChanged) end
+-- where shopping lists go: Auctionator (a real shopping list) or TSM (a search to paste into its Browse tab); nil = neither
+function SU.ShoppingTarget()
+  local a, t = SU.HasAuctionator(), SU.HasTSM()
+  if a and (not t or mode() ~= "tsm") then return "auctionator" end
+  if t then return "tsm" end
+  return nil
+end
 local function seenDB(key) return type(OneForAllDB) == "table" and type(OneForAllDB[key]) == "table" and OneForAllDB[key] or nil end
 function SU.VendorPrice(id)
   local seen = seenDB("merchantPrices")
@@ -789,6 +857,32 @@ local function itemNameOf(id)
   local n = CI and CI.GetItemNameByID and call(CI.GetItemNameByID, id)
   if not n then n = call((CI and CI.GetItemInfo) or _G.GetItemInfo, id) end
   return n
+end
+-- TSM has no shopping list API: the list as one TSM search (Browse tab) ("Name/exact/x20;Name/exact/x5") to copy and paste
+function SU.TSMSearch(plan)
+  local terms, missing = {}, 0
+  for _, sh in ipairs(plan and plan.ah or {}) do
+    local name = itemNameOf(sh.id)
+    if name then terms[#terms + 1] = name .. "/exact" .. ((tonumber(sh.n) or 0) > 0 and ("/x" .. math.floor(sh.n)) or "")
+    else
+      missing = missing + 1
+      if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, sh.id) end
+    end
+  end
+  return table.concat(terms, ";"), #terms, missing
+end
+-- the shopping list to Auctionator or, without it, to TSM (copy popup); done(ok, missing) as SendToAuctionator
+function SU.SendShopping(plan, listName, done, tries)
+  if SU.ShoppingTarget() ~= "tsm" then return SU.SendToAuctionator(plan, listName, done) end
+  tries = tries or 0
+  local text, n, missing = SU.TSMSearch(plan)
+  if missing > 0 and tries < 4 and C_Timer and C_Timer.After then
+    C_Timer.After(0.5, function() SU.SendShopping(plan, listName, done, tries + 1) end)
+    return nil
+  end
+  local ok = n > 0 and FLT.UI and FLT.UI.ShowTSMSearch and (FLT.UI.ShowTSMSearch(text, listName) ~= false) or false
+  if done then done(ok and true or false, missing, "tsm") end
+  return ok
 end
 function SU.SendToAuctionator(plan, listName, done, tries)
   local a = atr()

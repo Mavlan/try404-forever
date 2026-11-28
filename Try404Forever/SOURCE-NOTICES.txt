@@ -2,7 +2,7 @@ TRY404 source and attribution notes — 2026-11-20
 
 Upstream OneForAll: Copyright (C) 2026 Smoergi and contributors.
 Source: https://github.com/smoergi/OneForAll_Forever
-Baseline: 53d072735e293dda14f664424724e62a8ccda465 (OneForAll 6.2.12).
+Baseline: OneForAll 6.3.0; selected features and fixes from the locally archived 6.4.0-beta15 distribution.
 TRY404 is a modified, independently maintained version. See README.txt for
 our changes and dates; GPL-3.0-or-later applies to OneForAll-derived code.
 
@@ -37,3 +37,5 @@ upstream notices may describe components, such as sounds, not included here.
 Chinese NPC and item name fallbacks were generated from QuestieDB Forever localization
 at commit ae4404b01a45163d3ef05909395b29aafc437bc2, GPL-3.0-or-later.
 
+
+Try404 dungeon positioning is an independent implementation informed by existing addons. The compact dungeon map is inspired by OneForAll. Map layouts remain attributed to Tarolg as described above.

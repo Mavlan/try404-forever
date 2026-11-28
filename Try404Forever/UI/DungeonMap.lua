@@ -23,10 +23,15 @@ local function quarterTurn(angle)
 end
 
 local MIN_ZOOM, MAX_ZOOM = 1, 6
+local positionWidgets = setmetatable({}, {__mode="k"})
+function FLT.RefreshDungeonPosition()
+  if FLT.QoL and FLT.QoL.Get("dungeonPosition") == false and FLT.DungeonPosition then FLT.DungeonPosition.Stop(nil,true) end
+  for frame, refresh in pairs(positionWidgets) do if frame:IsVisible() then refresh() end end
+end
 
 -- Map widget: f:SetMap(map, dungeon, onBoss) draws a map from FLT.DUNGEON_MAPS;
 -- onBoss(index) is called when a boss marker is clicked.
-function UI.CreateDungeonMap(parent)
+function UI.CreateDungeonMap(parent, compact)
   local f = CreateFrame("Frame", nil, parent)
   UI.FramedPanel(f)
   local vp = CreateFrame("Frame", nil, f); vp:SetPoint("TOPLEFT", 8, -8); vp:SetPoint("BOTTOMRIGHT", -8, 30)
@@ -40,6 +45,7 @@ function UI.CreateDungeonMap(parent)
   local hint = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall")
   hint:SetPoint("BOTTOMLEFT", 12, 10)
   hint:SetText(L["Mouse wheel: zoom  ·  drag: move  ·  click a boss to see its loot  ·  map layout: Forever Simple World Map by Tarolg"])
+  if compact then hint:Hide() end
   local fit = UI.GoldButton(f, L["Fit"], 54, 20, nil, 11); fit:SetPoint("BOTTOMRIGHT", -10, 6)
   -- switch to the game's world map (user 05.11.: from the dungeon map on M there was no way to it)
   local wm = UI.GoldButton(f, L["World map"], 90, 20, nil, 11); wm:SetPoint("RIGHT", fit, "LEFT", -6, 0)
@@ -62,7 +68,32 @@ function UI.CreateDungeonMap(parent)
   roomPin:SetSize(26, 26); roomPin:Hide()
   local roomText = FLT.NewFS(pinLayer, nil, "OVERLAY", "GameFontNormalSmall")
   roomText:SetPoint("TOPLEFT", vp, "TOPLEFT", 10, -25)
-  local roomPoint
+  if compact then roomText:Hide(); note:Hide() end
+  local roomPoint, livePoint
+  local liveTracking = false
+  local livePin = pinLayer:CreateTexture(nil, "OVERLAY")
+  -- Blizzard's class-circle sheet, with fallbacks for clients missing the table.
+  local classCoords = {
+    WARRIOR={0,0.25,0,0.25}, MAGE={0.25,0.49609375,0,0.25}, ROGUE={0.49609375,0.7421875,0,0.25},
+    DRUID={0.7421875,0.98828125,0,0.25}, HUNTER={0,0.25,0.25,0.5}, SHAMAN={0.25,0.49609375,0.25,0.5},
+    PRIEST={0.49609375,0.7421875,0.25,0.5}, WARLOCK={0.7421875,0.98828125,0.25,0.5}, PALADIN={0,0.25,0.5,0.75},
+  }
+  local _,classToken = UnitClass("player")
+  local coords = (type(CLASS_ICON_TCOORDS)=="table" and CLASS_ICON_TCOORDS[classToken]) or classCoords[classToken]
+  if coords then
+    livePin:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+    livePin:SetTexCoord(coords[1],coords[2],coords[3],coords[4])
+  else
+    livePin:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+  end
+  livePin:SetSize(18, 18); livePin:Hide()
+  local liveRing = pinLayer:CreateTexture(nil, "OVERLAY", nil, 1)
+  liveRing:SetSize(24, 24); liveRing:SetPoint("CENTER", livePin, "CENTER")
+  FLT.SetTex(liveRing, UI.ASSET_ROOT .. "ring_gold"); liveRing:SetVertexColor(1, 0.12, 0.12, 1); liveRing:Hide()
+  local liveGlow = pinLayer:CreateTexture(nil, "ARTWORK")
+  liveGlow:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+  liveGlow:SetVertexColor(1, 0.1, 0.1, 0.35)
+  liveGlow:SetSize(34, 34); liveGlow:SetPoint("CENTER", livePin, "CENTER"); liveGlow:Hide()
   local routeButton
   local function label(cn, tw, en)
     local lang = FLT.Language and FLT.Language()
@@ -77,6 +108,15 @@ function UI.CreateDungeonMap(parent)
   routeButton = UI.GoldButton(f, "", 90, 20, nil, 11)
   routeButton:SetPoint("TOPRIGHT", vp, "TOPRIGHT", -8, -32)
   routeButton:SetFrameLevel((pinLayer:GetFrameLevel() or 1) + 10)
+  local findButton = UI.GoldButton(f, "", 74, 20, nil, 11)
+  findButton:SetPoint("RIGHT", routeButton, "LEFT", -6, 0)
+  findButton:SetFrameLevel((pinLayer:GetFrameLevel() or 1) + 10)
+  local legendIcon = pinLayer:CreateTexture(nil, "OVERLAY")
+  legendIcon:SetSize(20,20); legendIcon:SetPoint("BOTTOMRIGHT", findButton, "TOPRIGHT", -54, 6)
+  if coords then legendIcon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles"); legendIcon:SetTexCoord(coords[1],coords[2],coords[3],coords[4])
+  else legendIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1") end
+  local legendText = FLT.NewFS(pinLayer, nil, "OVERLAY", "GameFontHighlightSmall")
+  legendText:SetPoint("LEFT", legendIcon, "RIGHT", 4, 0)
   local zoom, ox, oy = 1, 0, 0
   local TILE = 1600 / 3 -- size of an outdoor minimap square in yards
 
@@ -93,6 +133,39 @@ function UI.CreateDungeonMap(parent)
     return (u - cu) * k + ox, -(v - cv) * k + oy
   end
 
+  local function placeLive()
+    if not map or not livePoint then livePin:Hide(); liveRing:Hide(); liveGlow:Hide(); return end
+    local b=map.bounds
+    if livePoint[1]<b[1] or livePoint[1]>b[3] or livePoint[2]<b[2] or livePoint[2]>b[4] then livePin:Hide(); liveRing:Hide(); liveGlow:Hide(); return end
+    local sx,sy=toScreen(livePoint[1],livePoint[2],baseK()*zoom)
+    livePin:ClearAllPoints(); livePin:SetPoint("CENTER",vp,"TOPLEFT",(vp:GetWidth() or 0)/2+sx,-(vp:GetHeight() or 0)/2+sy)
+    livePin:Show(); liveRing:Show(); liveGlow:Show()
+  end
+  local switchQueued = false
+  local function onLivePosition(u,v)
+    local measured=FLT.DungeonPosition and FLT.DungeonPosition.GetDetectedDungeon and FLT.DungeonPosition.GetDetectedDungeon()
+    if measured and dungeon and measured.key~=dungeon.key and f:IsVisible() and not switchQueued and C_Timer and C_Timer.After then
+      switchQueued=true
+      C_Timer.After(0,function()
+        switchQueued=false
+        local current=FLT.DungeonPosition and FLT.DungeonPosition.GetDetectedDungeon and FLT.DungeonPosition.GetDetectedDungeon()
+        if current and dungeon and current.key~=dungeon.key and f:IsVisible() and UI.OpenDungeon then UI.OpenDungeon(current,nil,"map") end
+      end)
+    end
+    if u and v then livePoint=livePoint or {};livePoint[1],livePoint[2]=u,v else livePoint=nil end
+    if liveTracking then roomPin:Hide() end
+    placeLive()
+  end
+  local function syncLive()
+    if not FLT.DungeonPosition then return end
+    if FLT.QoL and FLT.QoL.Get("dungeonPosition") == false then
+      FLT.DungeonPosition.Stop(f,true);liveTracking=false;livePoint=nil;placeLive();return
+    end
+    if not dungeon or not f:IsVisible() then FLT.DungeonPosition.Stop(f,true);liveTracking=false;livePoint=nil;placeLive();return end
+    liveTracking=FLT.DungeonPosition.Start(f,dungeon,onLivePosition) and true or false
+    if liveTracking then roomPin:Hide() end
+  end
+  positionWidgets[f] = syncLive
   local function layout()
     if not map then return end
     local k = baseK() * zoom
@@ -136,11 +209,12 @@ function UI.CreateDungeonMap(parent)
         if line.arrowA then line.arrowA:Hide(); line.arrowB:Hide() end
       end
     end
-    if roomPoint then
+    if roomPoint and not liveTracking then
       local sx, sy = toScreen(roomPoint[1], roomPoint[2], k)
       roomPin:ClearAllPoints(); roomPin:SetPoint("CENTER", vp, "TOPLEFT", w / 2 + sx, -h / 2 + sy)
       roomPin:Show()
     else roomPin:Hide() end
+    placeLive()
   end
 
   local function updateRoom()
@@ -175,6 +249,16 @@ function UI.CreateDungeonMap(parent)
       or unknownName and (label("区域暂无法定位：", "區域暫無法定位：", "Area not located: ") .. unknownName) or "")
     layout()
   end
+  findButton:SetScript("OnClick", function()
+    if not livePoint or not map then return end
+    local b=map.bounds
+    if livePoint[1]<b[1] or livePoint[1]>b[3] or livePoint[2]<b[2] or livePoint[2]>b[4] then
+      zoom,ox,oy=1,0,0;layout();return
+    end
+    local k=baseK()*zoom
+    local sx,sy=toScreen(livePoint[1],livePoint[2],k)
+    ox,oy=ox-sx,oy-sy; layout()
+  end)
   routeButton:SetScript("OnClick", function()
     if nav and #nav.routes > 1 then
       if not routeShown then routeShown, routeIndex = true, 1
@@ -193,8 +277,10 @@ function UI.CreateDungeonMap(parent)
   end)
   routeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
   for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED"}) do f:RegisterEvent(event) end
-  f:SetScript("OnEvent", function() if f:IsShown() then updateRoom() end end)
-  f:SetScript("OnShow", updateRoom)
+  f:SetScript("OnEvent", function() if f:IsVisible() then updateRoom();syncLive() end end)
+  f:SetScript("OnShow", function() updateRoom();syncLive() end)
+  -- Keep sampling inside the instance so reopening the map uses a fresh fix.
+  f:SetScript("OnHide", function() liveTracking=false;livePoint=nil;livePin:Hide();liveRing:Hide();liveGlow:Hide() end)
 
   local nTex = 0
   local function nextTexture(image, layer, sub)
@@ -257,6 +343,12 @@ function UI.CreateDungeonMap(parent)
       hint:SetText(L["Mouse wheel: zoom  ·  drag: move  ·  click a boss to see its loot  ·  map layout: Forever Simple World Map by Tarolg"])
     end
     map, dungeon, onBoss = m, d, bossCallback
+    local graveyard = FLT.DungeonPosition and FLT.DungeonPosition.Supports and FLT.DungeonPosition.Supports(d)
+    findButton:SetShown(graveyard and true or false)
+    legendIcon:SetShown(not compact and graveyard and true or false)
+    legendText:SetShown(not compact and graveyard and true or false)
+    legendText:SetText(label("我的位置", "我的位置", "My location"))
+    findButton:SetLabel(label("找到我", "找到我", "Find me"))
     local previousNav = nav
     nav = d and FLT.DUNGEON_NAV and FLT.DUNGEON_NAV[d.name]
     if nav ~= previousNav then routeIndex, routeShown = 1, true end
@@ -404,6 +496,7 @@ function UI.CreateDungeonMap(parent)
     updateRoom()
     f.MarkKills()
     layout()
+    if f:IsVisible() then syncLive() end
   end
   -- the bosses dead in your current run of this dungeon (its open run in the dungeon tracker; gone after a reset)
   function f.MarkKills()
@@ -460,8 +553,92 @@ function UI.CreateDungeonMap(parent)
   vp:SetScript("OnMouseUp", stopDrag)
   vp:SetScript("OnHide", stopDrag)
   fit:SetScript("OnClick", function() zoom, ox, oy = 1, 0, 0; layout() end)
+  local switch = UI.GoldButton(f, compact and label("大地图", "大地圖", "Large map") or label("小地图", "小地圖", "Small map"), 78, 20, nil, 11)
+  switch:SetPoint("RIGHT", findButton, "LEFT", -6, 0)
+  switch:SetFrameLevel((pinLayer:GetFrameLevel() or 1)+10)
+  switch:SetScript("OnClick", function()
+    if not dungeon then return end
+    if compact then
+      local selected=dungeon
+      FLT:OpenPanel("dungeons")
+      if UI.OpenDungeon then UI.OpenDungeon(selected,nil,"map") end
+      if FLT.HideMiniDungeonMap then FLT.HideMiniDungeonMap() end
+    elseif FLT.ShowMiniDungeonMap then
+      FLT.ShowMiniDungeonMap(dungeon)
+      if UI.IsWindowShown and UI.IsWindowShown() then FLT:ToggleUI() end
+    end
+  end)
+  if compact then
+    local menu=CreateFrame("Frame",nil,f)
+    menu:SetSize(126,112);menu:SetPoint("TOPRIGHT",vp,"TOPRIGHT",-8,-31)
+    menu:SetFrameLevel((switch:GetFrameLevel() or 1)+5)
+    UI.FramedPanel(menu);menu:Hide()
+    local options=UI.GoldButton(f,label("设置", "設定", "Options"),54,20,nil,11)
+    options:SetPoint("TOPRIGHT",vp,"TOPRIGHT",-8,-8)
+    options:SetFrameLevel((menu:GetFrameLevel() or 1)+2)
+    options:SetScript("OnClick",function() if menu:IsShown() then menu:Hide() else menu:Show() end end)
+    switch:SetParent(menu);switch:ClearAllPoints();switch:SetPoint("TOP",menu,"TOP",0,-8);switch:SetSize(104,20)
+    findButton:SetParent(menu);findButton:ClearAllPoints();findButton:SetPoint("TOP",switch,"BOTTOM",0,-4);findButton:SetSize(104,20)
+    routeButton:SetParent(menu);routeButton:ClearAllPoints();routeButton:SetPoint("TOP",findButton,"BOTTOM",0,-4);routeButton:SetSize(104,20)
+    floorButton:SetParent(menu);floorButton:ClearAllPoints();floorButton:SetPoint("TOP",routeButton,"BOTTOM",0,-4);floorButton:SetSize(104,20)
+    for _,button in ipairs({switch,findButton,routeButton,floorButton}) do button:SetFrameLevel((menu:GetFrameLevel() or 1)+1) end
+  end
   return f
 end
+
+-- A separate small window uses the same map widget and shares the live locator.
+local mini
+local function miniSettings()
+ if type(OneForAllDB)~="table" then return {} end
+ OneForAllDB.try404MiniMap=OneForAllDB.try404MiniMap or {}
+ return OneForAllDB.try404MiniMap
+end
+local function buildMini()
+ local f=CreateFrame("Frame", "Try404MiniDungeonMap", UIParent)
+ local c=miniSettings()
+ f:SetSize(tonumber(c.w) or 570,tonumber(c.h) or 430)
+ f:SetPoint("CENTER",UIParent,"BOTTOMLEFT",tonumber(c.x) or ((UIParent:GetWidth() or 1200)*.75),tonumber(c.y) or ((UIParent:GetHeight() or 800)*.55))
+ f:SetFrameStrata("MEDIUM");f:SetClampedToScreen(true);f:EnableMouse(true);f:SetMovable(true);f:SetResizable(true)
+ if f.SetResizeBounds then f:SetResizeBounds(380,280,1400,1100) end
+ UI.FramedPanel(f)
+ local close=UI.CloseButton(f,function() f:Hide() end);close:SetPoint("TOPRIGHT",-8,-6)
+ local function save()
+  local c=miniSettings();local x,y=f:GetCenter()
+  c.x,c.y=x,y;c.w,c.h=f:GetWidth(),f:GetHeight()
+ end
+ local bar=CreateFrame("Frame",nil,f);bar:SetPoint("TOPLEFT",8,-4);bar:SetPoint("TOPRIGHT",-36,-4);bar:SetHeight(22)
+ bar:EnableMouse(true);bar:RegisterForDrag("LeftButton")
+ bar:SetScript("OnDragStart",function() f:StartMoving() end)
+ bar:SetScript("OnDragStop",function() f:StopMovingOrSizing();save() end)
+ f.title=FLT.NewFS(bar,nil,"OVERLAY","GameFontNormal");f.title:SetPoint("LEFT",4,0);f.title:SetPoint("RIGHT",0,0);f.title:SetJustifyH("LEFT")
+ f.map=UI.CreateDungeonMap(f,true);f.map:SetPoint("TOPLEFT",6,-28);f.map:SetPoint("BOTTOMRIGHT",-6,6)
+ local grip=CreateFrame("Button",nil,f);grip:SetSize(14,14);grip:SetPoint("BOTTOMRIGHT",-3,3);grip:SetFrameLevel((f.map:GetFrameLevel() or 1)+30)
+ grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up");grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+ grip:SetScript("OnMouseDown",function() f:StartSizing("BOTTOMRIGHT") end)
+ grip:SetScript("OnMouseUp",function() f:StopMovingOrSizing();save() end)
+ f:Hide();return f
+end
+function FLT.ShowMiniDungeonMap(d)
+ if not d or not FLT.DUNGEON_MAPS or not FLT.DUNGEON_MAPS[d.name] then return end
+ mini=mini or buildMini();mini.dungeon=d
+ mini.title:SetText(FLT.DungeonName and FLT.DungeonName(d.name) or d.name)
+ mini.map:SetMap(FLT.DUNGEON_MAPS[d.name],d,function(i)
+  local b=d.bosses and d.bosses[i]
+  FLT:OpenPanel("dungeons")
+  if UI.OpenDungeon then UI.OpenDungeon(d,b and b.name,"bosses") end
+  mini:Hide()
+ end)
+ mini:Show()
+end
+function FLT.HideMiniDungeonMap() if mini then mini:Hide() end end
+function FLT.MiniDungeonMapShown() return mini and mini:IsShown() or false end
+local miniEvents=CreateFrame("Frame")
+miniEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+miniEvents:SetScript("OnEvent",function()
+ if not mini or not mini:IsShown() then return end
+ local inside,kind=IsInInstance();local _,_,_,_,_,_,_,id=GetInstanceInfo()
+ if not inside or kind~="party" or not mini.dungeon or mini.dungeon.instanceID~=id then mini:Hide() end
+end)
 
 -- World map key (M) inside a dungeon ------------------------------------------
 -- On by default, can be turned off (Settings > Dungeons | Raids): override bindings on the keys of "Toggle World
@@ -494,6 +671,7 @@ end
 
 -- test (/ofa dmap): any dungeon with a map when you are not in one
 function FLT.ToggleDungeonMap(test, prepared)
+  if FLT.MiniDungeonMapShown and FLT.MiniDungeonMapShown() then FLT.HideMiniDungeonMap(); return end
   if UI.IsWindowShown and UI.IsWindowShown() then FLT:ToggleUI(); return end
   local d = currentMapDungeon()
   if not d and test and FLT.DUNGEONS and FLT.DUNGEON_MAPS then

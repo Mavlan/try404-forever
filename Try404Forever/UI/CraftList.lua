@@ -480,7 +480,11 @@ end
 
 refresh = function()
   if not (frame and frame:IsShown()) then return end
-  if frame.atr then frame.atr:SetShown(FLT.SkillUp and FLT.SkillUp.HasAuctionator and FLT.SkillUp.HasAuctionator() or false) end
+  if frame.atr then
+    local tgt = FLT.SkillUp and FLT.SkillUp.ShoppingTarget and FLT.SkillUp.ShoppingTarget() -- 6.4.0: Auctionator or TSM
+    frame.atr:SetShown(tgt and true or false)
+    if tgt then frame.atr:SetLabel(tgt == "tsm" and L["Copy for TSM"] or L["Send to Auctionator"]) end
+  end
   compute()
   for i = 1, used do pool[i]:Hide() end
   used = 0
@@ -597,24 +601,26 @@ end
 -- fehlenden materialien an auctionator senden kann als einkaufsliste"); what a vendor sells is left out
 local function sendToAuctionator()
   local SU = FLT.SkillUp
-  if not (SU and SU.SendToAuctionator) then return end
+  if not (SU and SU.SendShopping) then return end
   local items = {}
   compute()
   for id, n in pairs(shop) do
     if n > 0 and not (FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[id]) then items[#items + 1] = { id = id, n = n } end
   end
   table.sort(items, function(a, b) return a.id < b.id end)
-  local function msg(ok, missing)
+  local function msg(ok, missing, kind)
     if not FLT.Msg then return end
     if #items == 0 then FLT.Msg(L["Nothing to buy at the auction house."]); return end
-    FLT.Msg(ok and L["Shopping list \"OneForAll Crafting List\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."])
+    if kind == "tsm" then if not ok then FLT.Msg(L["The TSM search could not be made yet (item data still loading) - try again."]) end
+    else FLT.Msg(ok and L["Shopping list \"OneForAll Crafting List\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."]) end
     if ok and missing > 0 then FLT.Msg(string.format(L["%d materials could not be added yet (item data still loading) - send the list again."], missing)) end
   end
-  if #items > 0 then SU.SendToAuctionator({ ah = items }, "Try404 Crafting List", msg) else msg(false, 0) end
+  if #items > 0 then SU.SendShopping({ ah = items }, "Try404 Crafting List", msg) else msg(false, 0) end
 end
 
 local function create()
   frame = CreateFrame("Frame", "OneForAllCraftList", UIParent)
+  if FLT.SkillUp and FLT.SkillUp.OnSourceChange then FLT.SkillUp.OnSourceChange(function() if refresh then refresh() end end) end -- 6.4.0
   -- above the OneForAll window (DIALOG), so it cannot disappear behind it (user 24.10.)
   local h = OneForAllDB and tonumber(OneForAllDB.craftListH)
   frame:SetSize(W, h or 360); frame:SetFrameStrata("FULLSCREEN"); frame:SetClampedToScreen(true)
@@ -665,8 +671,14 @@ local function create()
   frame.atr = UI.GoldButton(frame, L["Send to Auctionator"], 150, 20, nil, 11); frame.atr:SetPoint("LEFT", frame.clear, "RIGHT", 8, 0)
   frame.atr:SetScript("OnClick", sendToAuctionator)
   frame.atr:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(L["Send to Auctionator"], GOLD[1], GOLD[2], GOLD[3])
-    GameTooltip:AddLine(L["Puts the missing materials into Auctionator as the shopping list \"OneForAll Crafting List\". Materials a vendor sells are left out."], 1, 1, 1, true)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if FLT.SkillUp and FLT.SkillUp.ShoppingTarget and FLT.SkillUp.ShoppingTarget() == "tsm" then
+      GameTooltip:SetText(L["Copy for TSM"], GOLD[1], GOLD[2], GOLD[3])
+      GameTooltip:AddLine(L["Shows the list as one search with the amounts, to copy into TSM's Browse tab. Materials a vendor sells are left out."], 1, 1, 1, true)
+    else
+      GameTooltip:SetText(L["Send to Auctionator"], GOLD[1], GOLD[2], GOLD[3])
+      GameTooltip:AddLine(L["Puts the missing materials into Auctionator as the shopping list \"OneForAll Crafting List\". Materials a vendor sells are left out."], 1, 1, 1, true)
+    end
     GameTooltip:Show()
   end)
   frame.atr:SetScript("OnLeave", function() GameTooltip:Hide() end)

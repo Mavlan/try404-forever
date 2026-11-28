@@ -23,6 +23,7 @@ FLT.DOT = DOT_FIX and "∙" or "·"
 FLT.L = setmetatable({}, { __index = function(_, k)
   local v = (active and active[k]) or (supplemental and supplemental[k]) or k
   if DOT_FIX and type(v) == "string" and v:find("·", 1, true) then v = v:gsub("·", "∙") end
+  if k == "Positioning implemented by Try404; small map inspired by OneForAll; map layouts by Tarolg." then return v end
   return brandText(v)
 end })
 FLT.LOCALES = FLT.LOCALES or {} -- [code] = function returning the table, put there by the language files

@@ -359,7 +359,9 @@ local function refreshGuide()
   end
   local ahClosed = true
   if #plan.ah > 0 then
-    local items = { { text = SU.HasAuctionator() and L["Open the auction house, send the shopping list to Auctionator and buy everything on it."] or L["Open the auction house and buy:"], grey = true } }
+    local tgt = SU.ShoppingTarget() -- 6.4.0: Auctionator or TSM
+    local items = { { text = tgt == "auctionator" and L["Open the auction house, send the shopping list to Auctionator and buy everything on it."]
+      or (tgt == "tsm" and L["Open the auction house, copy the search for TSM and buy everything on it."] or L["Open the auction house and buy:"]), grey = true } }
     for _, sh in ipairs(plan.ah) do
       local m = plan.mats[sh.id]
       local want = m and (m.need - m.craft) or sh.n
@@ -372,7 +374,9 @@ local function refreshGuide()
   -- scan, Auctionator finds them), so it shows with either
   local farmOpen = false
   for _, sh in ipairs(plan.other or {}) do if haveBuy(sh.id) < sh.n then farmOpen = true; break end end
-  gsend:SetShown(SU.HasAuctionator() and (not ahClosed or farmOpen))
+  local tgt = SU.ShoppingTarget()
+  gsend:SetShown(tgt and (not ahClosed or farmOpen) and true or false)
+  if tgt then gsend:SetLabel(tgt == "tsm" and L["Copy for TSM"] or L["Send to Auctionator"]) end
   -- vendors
   if #plan.vendor > 0 then
     local items = { { text = L["Trade supplies vendors sell these (in every big city):"], grey = true } }
@@ -386,7 +390,8 @@ local function refreshGuide()
     section("vendor", L["Vendors"], items)
   end
   if #plan.other > 0 then
-    local items = { { text = L["No price known: not on the auction house (scan it with Auctionator) and no vendor sells it."], grey = true } }
+    local items = { { text = SU.HasAuctionator() and L["No price known: not on the auction house (scan it with Auctionator) and no vendor sells it."]
+      or L["No price known: not on the auction house and no vendor sells it."], grey = true } }
     for _, sh in ipairs(plan.other) do items[#items + 1] = { item = sh.id, text = itemName(sh.id), right = sh.n .. "x", done = haveBuy(sh.id) >= sh.n, indent = 1 } end
     section("other", L["Farm or find"], items)
   end
@@ -530,9 +535,10 @@ local function createGuide()
     local list = {}
     for _, sh in ipairs(gplan and gplan.ah or {}) do list[#list + 1] = sh end
     for _, sh in ipairs(gplan and gplan.other or {}) do local h = haveBuy(sh.id); if h < sh.n then list[#list + 1] = { id = sh.id, n = sh.n - h } end end
-    SU.SendToAuctionator({ ah = list }, nil, function(ok, missing)
+    SU.SendShopping({ ah = list }, "OneForAll Skill-Up", function(ok, missing, kind)
       if not FLT.Msg then return end
-      FLT.Msg(ok and L["Shopping list \"OneForAll Skill-Up\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."])
+      if kind == "tsm" then if not ok then FLT.Msg(L["The TSM search could not be made yet (item data still loading) - try again."]) end
+      else FLT.Msg(ok and L["Shopping list \"OneForAll Skill-Up\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."]) end
       if ok and missing > 0 then FLT.Msg(string.format(L["%d materials could not be added yet (item data still loading) - send the list again."], missing)) end
     end)
   end)
@@ -820,8 +826,12 @@ function UI.CreateSkillUpPage(parent)
     skillFS:SetText(string.format(L["Your skill: %s"], (p.skill or "?") .. (p.maxSkill and ("/" .. p.maxSkill) or "")))
     -- status: where prices come from
     local st
-    if SU.HasAuctionator() then st = L["Prices: Auctionator (scan the auction house with it for fresh prices), vendors and trainers."]
-    else st = "|cffffb040" .. L["Auctionator is not installed: only vendor prices and rough estimates for everything else."] .. "|r" end
+    -- 6.4.0: TSM as well as Auctionator
+    local atr, tsm = SU.HasAuctionator(), SU.HasTSM and SU.HasTSM()
+    if atr and tsm then st = L["Prices: Auctionator and TSM (which one: Quality of Life > Auction prices from), vendors and trainers."]
+    elseif atr then st = L["Prices: Auctionator (scan the auction house with it for fresh prices), vendors and trainers."]
+    elseif tsm then st = L["Prices: TSM (its desktop app brings new prices), vendors and trainers."]
+    else st = "|cffffb040" .. L["Neither Auctionator nor TSM is installed: only vendor prices and rough estimates for everything else."] .. "|r" end
     status:SetText(st)
     scanFS:SetText(SU.ScanText())
     setProgress(p.skill or 0, tonumber(box:GetText()) or sdb().target[prof] or 300)

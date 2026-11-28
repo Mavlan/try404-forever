@@ -18,28 +18,28 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.12 (user 19.11.): Guild Games with special thanks to Gaelda, Ritter Roulade and Deaders, and "Smaller changes"
 -- (Skill-Up changes, low level quests, walking routes) - shown automatically once.
 -- 6.2.13 (user 21.11.): BiS List, Cheap Upgrades with the Cheap Upgrade Scan, the new stat weights - shown automatically once.
-local NEWS_ID = "6.3.0.1"
+local NEWS_ID = "6.4.0.1"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
-  { icon = "Interface\\Icons\\Trade_Herbalism", title = N"Profession guides and trainers", tab = "professions", button = N"Open Professions",
+  { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"Dungeon position and small map", tab = "qol", qol = "map", qolTarget = "dungeonPosition", button = N"Open location settings",
     lines = {
-      N"New gathering, fishing and lockpicking guides show skill ranges and locations; mining includes smelting, fishing includes cooking.",
-      N"Each profession has a trainer guide with ranks, requirements, costs and faction trainers.",
-      N"The Favor Calculator compares crate and material prices and creates a shopping list.",
+      N"See your live position on supported dungeon maps, find yourself and open a small map while playing.",
+      N"Turn position tracking off under Quality of Life > Map & Navigation > Dungeons. Tracking temporarily uses the game navigation target.",
+      N"Positioning implemented by Try404; small map inspired by OneForAll; map layouts by Tarolg.",
     } },
-  { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"Dungeon tracking and quests", tab = "dungeons", button = N"Open Dungeons",
+  { icon = "Interface\\Icons\\INV_Misc_Coin_01", title = N"TradeSkillMaster prices", tab = "professions", button = N"Open Professions",
     lines = {
-      N"The dungeon tracker shows wishlist stars; right-click loot to add or remove items.",
-      N"Added quests and rewards for Blackrock Depths, Alcaz Prison and Ruins of Lordaeron.",
+      N"Profession guides, profit, crafting lists and disenchant values can use TSM prices; select the source in Quality of Life.",
+      N"Copy shopping searches for TSM, and refresh open price windows when the source changes.",
     } },
-  { icon = "Interface\\Icons\\Ability_Mount_Gryphon_01", title = N"Flight and more", tab = "qol", qol = "iface", button = N"Open Quality of Life",
+  { icon = "Interface\\Icons\\INV_Sword_04", title = N"Gear and interface fixes", tab = "qol", qol = "iface", button = N"Open Quality of Life",
     lines = {
-      N"The flight timer shows destination, time and next stop, with a request-stop button.",
-      N"Updated battleground reputation rewards, hunter pets, quests and best-in-slot lists; fixed interface and Lua errors.",
+      N"Compare a one-hand item with a worn two-hander using a matching item from bags or the bank.",
+      N"Fixed class colors in loot rolls and invisible buttons in the minimap button bar.",
     } },
 }
 
@@ -118,7 +118,7 @@ local function create()
         b:SetScript("OnClick", function()
           f:Hide(); if shotFrame then shotFrame:Hide() end
           if FLT.OpenPanel then FLT:OpenPanel(entry.tab) end
-          if entry.qol and UI.QoLSelect then UI.QoLSelect(entry.qol) end
+          if entry.qol and UI.QoLSelect then UI.QoLSelect(entry.qol, entry.qolTarget) end
           if entry.sub and FLT.ShowProfessionSub then FLT.ShowProfessionSub(entry.sub) end
         end)
         if entry.hint then -- a small note under the button (user 12.11. 23:43)

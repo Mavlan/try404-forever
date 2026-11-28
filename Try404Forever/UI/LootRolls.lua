@@ -119,16 +119,35 @@ local function scanGroup()
     if type(nm) == "string" and nm ~= "" and type(cls) == "string" then t[nm] = cls end
   end
 end
+-- 6.4.0-beta3 (user 27.11.: the class colours did not work): the roll lines carry the full Forever name "First Surname"
+-- ("Driorken Duzu"), UnitName only the first name ("Driorken") - so a name with a surname also matches a group member by its first
+-- word, when exactly one member has it (Forever characters share first names: "Smoergi Temp" next to our "Smoergi"). Our own rolls
+-- come as "You" (= our first name) or as our full name (OneForAllCharDB.fullName).
+local function firstWord(n) return n:match("^(%S+)") end
 local function classOf(name)
   if type(name) ~= "string" then return nil end
-  if name == me() then return select(2, UnitClass("player")) end
+  local myFull = type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName
+  if name == me() or (myFull and name == myFull) then return select(2, UnitClass("player")) end
+  local first = firstWord(name)
+  local sur = first and first ~= name
   local raid = IsInRaid and IsInRaid()
+  local hit, hits = nil, 0
   for i = 1, (GetNumGroupMembers and GetNumGroupMembers()) or 0 do
     local u = raid and ("raid" .. i) or ("party" .. i)
     local ok, n = pcall(UnitName, u); n = ok and plain(n)
-    if n == name then local okC, _, cls = pcall(UnitClass, u); cls = okC and plain(cls); if cls then classStore()[name] = cls; return cls end end
+    if n and (n == name or (sur and n == first)) and not (raid and UnitIsUnit and UnitIsUnit(u, "player")) then
+      local okC, _, cls = pcall(UnitClass, u); cls = okC and plain(cls)
+      if cls then
+        if n == name then hit, hits = cls, 1; break end
+        hit, hits = cls, hits + 1
+      end
+    end
   end
-  return classStore()[name]
+  local t = classStore()
+  if hits == 1 then t[name] = hit; return hit end
+  if hits > 1 then return t[name] end -- two members with that first name: only what we knew of the full name
+  -- names hidden inside the dungeon: what was noted before (by the full name, else by the first name from the group list)
+  return t[name] or (sur and t[first]) or nil
 end
 LR.ClassOf = classOf
 do
