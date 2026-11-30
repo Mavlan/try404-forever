@@ -189,9 +189,23 @@ local function placeCollector()
   else collector:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -232, -36) end
 end
 
+-- closes by itself (6.5.0, Discord netzero / lorixaine: "fade away or close after 5-10 seconds"): QoL "mmAutoClose" seconds
+-- without the mouse on the bar or the button (0 = stays open); a 1 s check only while the bar is open
+local idleTicker
+local function watchIdle()
+  if idleTicker then idleTicker:Cancel(); idleTicker = nil end
+  local secs = tonumber(qol() and qol().Get("mmAutoClose")) or 0
+  if secs <= 0 or not (C_Timer and C_Timer.NewTicker) then return end
+  local idle = 0
+  idleTicker = C_Timer.NewTicker(1, function()
+    if not bar:IsShown() then idleTicker:Cancel(); idleTicker = nil; return end
+    if bar:IsMouseOver() or (collector and collector:IsMouseOver()) then idle = 0 else idle = idle + 1 end
+    if idle >= secs then bar:Hide() end
+  end)
+end
 local function toggleBar()
   if bar:IsShown() then bar:Hide(); return end
-  scan(); layout(); bar:Show()
+  scan(); layout(); bar:Show(); watchIdle()
 end
 
 local function create()

@@ -1217,6 +1217,12 @@ local function createDungeonPanel(parent)
       num:SetPoint("TOPLEFT",50,-9); t:SetPoint("TOPLEFT",76,-9)
       local lv=FLT.NewFS(b, nil,"OVERLAY","GameFontDisableSmall"); lv:SetPoint("TOPLEFT",t,"BOTTOMLEFT",0,-3); lv:SetJustifyH("LEFT")
       lv:SetText(string.format(L["Level %s"],bossLevel or "?"))
+      -- rare and optional bosses (6.5.0, Discord balias 9 votes: "distinguish regular bosses from rare bosses ... silver border"):
+      -- a silver ring and "Rare" / "Optional" after the level
+      if type(boss)=="table" and boss.rare then
+        if bframe.ring then bframe.ring:SetVertexColor(FLT.SkinC(0.80,0.83,0.90,1)) end
+        lv:SetText(string.format(L["Level %s"],bossLevel or "?").."  "..FLT.DOT.."  |cffc8d0e0"..(boss.optional and L["Optional"] or L["Rare"]).."|r")
+      end
       t.num=num
       -- small ornate corners mark the selected boss
       local orn=OrnateFrame(b,b,10,1,"OVERLAY",2); for _,o in ipairs(orn) do o:Hide() end

@@ -1,4 +1,5 @@
 local _, FLT = ...
+local GetItemCount = GetItemCount or (C_Item and C_Item.GetItemCount) -- (the Forever client has only C_Item.GetItemCount)
 -- a readable text from the game or nil (FLT.Str in Core.lua; the same here for the mock tests, no extra local)
 FLT.Str = FLT.Str or function(v) if type(v) ~= "string" or (issecretvalue and issecretvalue(v)) then return nil end return v end
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
@@ -57,7 +58,15 @@ local function migrateCustom(c)
   OneForAllCharDB.gearCustomV = 2
 end
 
-local function buildWeights()
+-- the weights for a pick (nil = active spec, 1-3 = a spec, "custom" = the own weights in use, a table = own weights) - no caches
+-- touched (6.5.0-beta19: also for the other specs in the tooltip)
+local pawnWeights, pawnName, pawnScaleFor -- (below: a Pawn scale's weights, shown name, the scale of a spec - read live from Pawn)
+local function weightsFor(pick)
+  if type(pick) == "string" and pick:sub(1, 5) == "pawn:" then
+    local w = pawnWeights(pick:sub(6))
+    if w then return w, "Pawn" end
+    pick = nil -- Pawn not there (yet) or the scale is gone: the active spec
+  end
   local _, cls = UnitClass("player")
   local data = FLT.GEAR_WEIGHTS and FLT.GEAR_WEIGHTS[cls]
   if not data then return end
@@ -66,24 +75,27 @@ local function buildWeights()
   local tree, best = nil, 0
   for i = 1, 3 do if pts and (pts[i] or 0) > best then tree, best = i, pts[i] end end
   autoTree = tree
-  -- chosen in the Gear Planner (per character, user 18.10.); nil = the active spec
-  local pick = type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSpec
   -- own weights (5.7.3, Discord sparkledooks, user 27.10.): OneForAllCharDB.gearCustom, edited in the planner
-  local custom = pick == "custom" and type(OneForAllCharDB.gearCustom) == "table" and OneForAllCharDB.gearCustom
+  local custom = type(pick) == "table" and pick or (pick == "custom" and type(OneForAllCharDB.gearCustom) == "table" and OneForAllCharDB.gearCustom)
   if custom then
-    migrateCustom(custom)
+    if custom == OneForAllCharDB.gearCustom then migrateCustom(custom) end
     -- only what the editor shows counts (6.2.5: hidden keys of the copied spec - melee / off-hand weapon DPS, speed,
     -- health - counted although the editor did not show them; its "Weapon DPS" did nothing on melee weapons)
     local w = {}
     for _, st in ipairs(FLT.GEAR_CUSTOM_STATS or {}) do local v = tonumber(custom[st[1]]); if v then w[st[1]] = v end end
     -- melee weapon DPS only from its own fields (no fallback to the ranged / wand "dps")
     w.dpsmelee, w.dpsoh = w.dpsmelee or 0, w.dpsoh or 0
-    W, specName = w, "Custom"
-    wipe(values); resetWorn()
-    return
+    return w, "Custom"
   end
   if pick and data.specs[pick] then tree = pick end
   local spec = tree and data.specs[tree]
+  -- "Use Pawn" (6.5.0-beta24, user 29.11.: "Use Pawn as Active Spec ... den active spec ... nicht von uns nimmt sondern das von pawn"):
+  -- a spec takes the weights of Pawn's scale with the same name (OneForAllCharDB.gearUsePawn, per character)
+  if spec and type(OneForAllCharDB) == "table" and OneForAllCharDB.gearUsePawn then
+    local sc = pawnScaleFor(spec.name)
+    local pw = sc and pawnWeights(sc)
+    if pw then return pw, spec.name, sc end
+  end
   local level = UnitLevel("player") or 1
   local w
   if spec and level >= 60 then
@@ -93,8 +105,16 @@ local function buildWeights()
   end
   -- Forever has one hit and one crit rating for melee and spells (as Gear Judge does)
   w.hit = math.max(w.hit or 0, w.shit or 0); w.crit = math.max(w.crit or 0, w.scrit or 0)
-  W, specName = w, spec and spec.name or "Leveling"
-  wipe(values); resetWorn()
+  return w, spec and spec.name or "Leveling"
+end
+local alt = {} -- the other specs shown in tooltips: [key] = { W, name, values, worn, gearSum, gen } (GV.WithSpec)
+local fromPawnScale -- the Pawn scale the weights in use come from ("Use Pawn"), else nil
+local function buildWeights()
+  -- chosen in the Gear Planner (per character, user 18.10.); nil = the active spec
+  local w, name, sc = weightsFor(type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSpec or nil)
+  if not w then return end
+  W, specName, fromPawnScale = w, name, sc
+  wipe(values); resetWorn(); wipe(alt)
 end
 function GV.SpecName() if not W then buildWeights() end return specName end
 -- the weights of a spec (nil = the active one) at the player's level, as the Value would use them
@@ -114,11 +134,14 @@ end
 -- own weights: created from the active spec the first time
 function GV.CustomWeights()
   if type(OneForAllCharDB) ~= "table" then return {} end
+  local list, n = GV.Profiles()
+  if n == 0 then list[1] = { name = L["Custom weights"] }; OneForAllCharDB.gearProfile = 1; OneForAllCharDB.gearCustom = nil end -- (none left: a new one)
   if type(OneForAllCharDB.gearCustom) ~= "table" then OneForAllCharDB.gearCustom = specWeights(nil); OneForAllCharDB.gearCustomV = 2
   else migrateCustom(OneForAllCharDB.gearCustom) end
   return OneForAllCharDB.gearCustom
 end
 function GV.SetCustomWeight(k, v)
+  wipe(alt) -- (another spec line may use these weights)
   local c = GV.CustomWeights()
   v = tonumber(v); c[k] = (v and v ~= 0) and v or nil
   if OneForAllCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
@@ -126,9 +149,219 @@ end
 -- start again from a spec's weights (nil = the active spec)
 function GV.ResetCustom(i)
   if type(OneForAllCharDB) ~= "table" then return end
+  wipe(alt)
   OneForAllCharDB.gearCustom = specWeights(i); OneForAllCharDB.gearCustomV = 2
   if OneForAllCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
 end
+-- several named own weight profiles (6.5.0-beta17, user 29.11.: "mehrere weighted stats custom profile ... ueber einen add button. Man
+-- sollte auch einen Namen vergeben koennen"): OneForAllCharDB.gearProfiles = { { name = , w = }, ... }, gearProfile = the one in use.
+-- The weights of the one in use stay in OneForAllCharDB.gearCustom (everything that reads them is unchanged); the others keep theirs in .w
+-- 6.5.0-beta25 (user 29.11.: "nicht 1 custom stat immer vorhanden sein muss. das sollte man auch löschen können"): the list may be empty
+-- (n = 0); only a character that already has own weights starts with one
+function GV.Profiles()
+  local db = type(OneForAllCharDB) == "table" and OneForAllCharDB
+  if not db then return {}, 0 end
+  if type(db.gearProfiles) ~= "table" then db.gearProfiles = type(db.gearCustom) == "table" and { { name = L["Custom weights"] } } or {} end
+  if not db.gearProfiles[1] then db.gearProfile = 0; return db.gearProfiles, 0 end
+  local n = tonumber(db.gearProfile) or 1
+  if not db.gearProfiles[n] then n = 1 end
+  db.gearProfile = n
+  return db.gearProfiles, n
+end
+function GV.ProfileName()
+  local list, n = GV.Profiles()
+  return list[n] and list[n].name or L["Custom weights"]
+end
+-- what the spec drop-downs show: the profile's name for own weights
+function GV.DisplayName()
+  local sp = GV.SpecName()
+  if sp == "Custom" then return GV.ProfileName() end
+  if sp == "Pawn" then local g = OneForAllCharDB.gearSpec; return GV.NoClass(pawnName(g:sub(6))) end
+  return sp and L[sp] or nil
+end
+local function keepActive(list, n) if list[n] then list[n].w = OneForAllCharDB.gearCustom end end
+function GV.SelectProfile(i)
+  local list, n = GV.Profiles()
+  if not list[i] then return end
+  if i ~= n then
+    keepActive(list, n)
+    OneForAllCharDB.gearCustom = list[i].w; list[i].w = nil
+    OneForAllCharDB.gearProfile = i
+    if type(OneForAllCharDB.gearCustom) ~= "table" then OneForAllCharDB.gearCustom = specWeights(nil) end
+    OneForAllCharDB.gearCustomV = 2
+  end
+  GV.SetSpec("custom")
+end
+-- a new profile (w = its weights, or the active spec's) - it is picked at once
+function GV.NewProfile(name, w)
+  local list, n = GV.Profiles()
+  if n > 0 then GV.CustomWeights() end
+  keepActive(list, n)
+  list[#list + 1] = { name = (name and name ~= "") and name or string.format(L["Profile %d"], #list + 1) }
+  OneForAllCharDB.gearCustom = type(w) == "table" and w or specWeights(nil); OneForAllCharDB.gearCustomV = 2
+  OneForAllCharDB.gearProfile = #list
+  GV.SetSpec("custom")
+  return #list
+end
+function GV.RenameProfile(i, name)
+  local list = GV.Profiles()
+  if list[i] and type(name) == "string" and name:match("%S") then list[i].name = name:sub(1, 40) end
+end
+-- the last one may go too (6.5.0-beta25): then no own weights, the spec in use goes back to the active spec
+function GV.DeleteProfile(i)
+  local list, n = GV.Profiles()
+  if not list[i] then return false end
+  if #list == 1 then
+    wipe(list); OneForAllCharDB.gearProfile = 0; OneForAllCharDB.gearCustom = nil
+    if OneForAllCharDB.gearSpec == "custom" then GV.SetSpec(nil) end
+    return true
+  end
+  if i == n then
+    table.remove(list, i)
+    n = math.max(1, i - 1)
+    OneForAllCharDB.gearCustom = list[n].w or specWeights(nil); list[n].w = nil
+  else
+    table.remove(list, i)
+    if i < n then n = n - 1 end
+  end
+  OneForAllCharDB.gearProfile = n
+  if OneForAllCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
+  return true
+end
+
+-- Pawn scale tags (user 29.11.: "Waere auch eine pawn Schnittstelle moeglich um Werte von pawn zu importieren?"): the text a player
+-- copies out of Pawn, ( Pawn: v1: "Name": Strength=1.2, HitRating=10, ... ). Nothing of Pawn is used - only the text the player
+-- pastes is read (Pawn itself is CC BY-NC-ND, CLAUDE.md). Hit, crit, dodge ... as 1 % values, as in our weights.
+local PAWN_OUT = { str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit", ap = "Ap", rap = "Rap",
+  fap = "FeralAp", dpsmelee = "MainHandDps", dpsoh = "OffHandDps", speed = "MainHandSpeed", speedoh = "OffHandSpeed", dps = "RangedDps",
+  wskill = "WeaponSkill", hit = "HitRating", crit = "CritRating", haste = "HasteRating", exp = "ExpertiseRating", spen = "SpellPenetration",
+  sp = "SpellPower", heal = "Healing", mp5 = "Mp5", armor = "Armor", def = "DefenseRating", dodge = "DodgeRating", parry = "ParryRating",
+  block = "BlockRating", bv = "BlockValue", fire = "FireSpellDamage", frost = "FrostSpellDamage", shadow = "ShadowSpellDamage",
+  arcane = "ArcaneSpellDamage", nature = "NatureSpellDamage", holy = "HolySpellDamage", hp = "Health", hp5 = "Hp5", mana = "Mana" }
+local PAWN_IN = { hit = "hit", crit = "crit", haste = "haste", expertise = "exp", spellhitrating = "hit", spellcritrating = "crit",
+  spellhasterating = "haste", spelldamage = "sp", healingpower = "heal", attackpower = "ap", rangedattackpower = "rap", rangedap = "rap",
+  feralattackpower = "fap", dps = "*dps", meleedps = "dpsmelee", meleespeed = "speed", speed = "speed", defense = "def", dodge = "dodge",
+  parry = "parry", block = "block", hp = "hp", spellpen = "spen", manaregen = "mp5", firespellpower = "fire", frostspellpower = "frost",
+  shadowspellpower = "shadow", arcanespellpower = "arcane", naturespellpower = "nature", holyspellpower = "holy" }
+for k, v in pairs(PAWN_OUT) do PAWN_IN[v:lower()] = k end
+PAWN_IN.onehanddps, PAWN_IN.twohanddps, PAWN_IN.meleespeed = "dpsmelee", "dpsmelee", "speed"
+-- Pawn's stat names and values -> our weights (the higher where two names mean one stat); unknown names listed
+local function fromPawn(values, w, unknown)
+  local n = 0
+  for k, v in pairs(values) do
+    local key, val = type(k) == "string" and PAWN_IN[k:lower()], tonumber(v)
+    if key and val then
+      n = n + 1
+      if key == "*dps" then w.dpsmelee = w.dpsmelee or val; w.dps = w.dps or val
+      else w[key] = math.max(w[key] or val, val) end
+    elseif unknown and val then unknown[#unknown + 1] = k end
+  end
+  for k, v in pairs(w) do if v == 0 then w[k] = nil end end
+  return n
+end
+
+-- the live link to Pawn (6.5.0-beta22, user 29.11.: "bitte die pawn anbindung machen"): Pawn's public API ("Pawn API" in its Pawn.lua) -
+-- PawnIsReady, PawnGetAllScalesEx, PawnGetAllStatValues - only when the player has Pawn; nothing of Pawn is shipped. Picks are
+-- "pawn:<scale>" (gearSpec, gvOther). Every change in Pawn ends in PawnResetTooltips: then our weights are built again.
+local pawnHooked, pawnRetry
+local function pawnReady() return type(PawnIsReady) == "function" and PawnIsReady() and type(PawnGetAllStatValues) == "function" end
+local function onPawnChange()
+  local db = type(OneForAllCharDB) == "table" and OneForAllCharDB
+  local inUse = db and (db.gearUsePawn or (type(db.gearSpec) == "string" and db.gearSpec:sub(1, 5) == "pawn:"))
+  if not inUse and db and type(db.gvOther) == "table" then for k in pairs(db.gvOther) do if k:sub(1, 5) == "pawn:" then inUse = true end end end
+  if inUse then W = nil; wipe(values); resetWorn(); wipe(alt) end
+end
+GV._pawnChanged = onPawnChange -- (tests)
+local function hookPawn()
+  if pawnHooked or type(PawnResetTooltips) ~= "function" then return end
+  pawnHooked = true
+  hooksecurefunc("PawnResetTooltips", onPawnChange)
+end
+pawnWeights = function(name)
+  hookPawn()
+  if not pawnReady() then
+    -- Pawn still loading: once more in a few seconds
+    if type(PawnIsReady) == "function" and not pawnRetry and C_Timer and C_Timer.After then
+      pawnRetry = true; C_Timer.After(5, function() pawnRetry = nil; onPawnChange() end)
+    end
+    return nil
+  end
+  -- (Pawn writes an error into the chat for a scale it does not have)
+  if type(PawnDoesScaleExist) == "function" and not PawnDoesScaleExist(name) then return nil end
+  local ok, vals = pcall(PawnGetAllStatValues, name)
+  if not ok or type(vals) ~= "table" then return nil end
+  local w = {}
+  if fromPawn(vals, w) == 0 then return nil end
+  w.dpsmelee, w.dpsoh = w.dpsmelee or 0, w.dpsoh or 0
+  return w
+end
+-- Pawn's scale for one of our specs: the same name without the class ("Hunter: Beast Mastery" = "Beast Mastery"), English or
+-- translated; a scale shown in Pawn wins over a hidden one
+pawnScaleFor = function(spec)
+  if not pawnReady() then pawnWeights(""); return nil end -- (pawnWeights: once more later)
+  if type(PawnGetAllScalesEx) ~= "function" then return nil end
+  local ok, list = pcall(PawnGetAllScalesEx)
+  if not ok or type(list) ~= "table" then return nil end
+  local a, b, hidden = spec:lower(), (L[spec] or spec):lower(), nil
+  for _, sc in ipairs(list) do
+    local n = (GV.NoClass(sc.LocalizedName or sc.Name or "") or ""):lower()
+    if sc.Name and (n == a or n == b) then
+      if sc.IsVisible then return sc.Name end
+      hidden = hidden or sc.Name
+    end
+  end
+  return hidden
+end
+function GV.UsePawn() return type(OneForAllCharDB) == "table" and OneForAllCharDB.gearUsePawn and true or false end
+function GV.SetUsePawn(v)
+  if type(OneForAllCharDB) ~= "table" then return end
+  OneForAllCharDB.gearUsePawn = v and true or nil
+  W = nil; wipe(values); resetWorn(); wipe(alt)
+  if FLT.GearMarks and FLT.GearMarks.Refresh then FLT.GearMarks.Refresh() end
+end
+-- Pawn is there at all (the switch is only shown then)
+function GV.HasPawn() return type(PawnCommon) == "table" and type(PawnGetAllStatValues) == "function" and type(PawnIsReady) == "function" end
+-- the Pawn scale the weights in use come from, or nil
+function GV.FromPawn() if not W then buildWeights() end return fromPawnScale end
+
+-- the Pawn scales shown for this character: { key = "pawn:<name>", name = <shown name> }
+function GV.PawnScales()
+  local out = {}
+  hookPawn()
+  if not (pawnReady() and type(PawnGetAllScalesEx) == "function") then return out end
+  local ok, list = pcall(PawnGetAllScalesEx)
+  if not ok or type(list) ~= "table" then return out end
+  for _, sc in ipairs(list) do
+    if sc.IsVisible and sc.Name then out[#out + 1] = { key = "pawn:" .. sc.Name, name = GV.NoClass(sc.LocalizedName or sc.Name) } end
+  end
+  return out
+end
+pawnName = function(scale)
+  if type(PawnGetScaleLocalizedName) == "function" then local ok, n = pcall(PawnGetScaleLocalizedName, scale); if ok and n then return n end end
+  return scale
+end
+
+-- returns name, weights, unknown stat names - or nil and an error text
+function GV.PawnParse(text)
+  if type(text) ~= "string" then return nil, L["No Pawn scale found. Copy it in Pawn with \"Export\" and paste it here."] end
+  local name, body = text:match('%(%s*Pawn%s*:%s*v%d+%s*:%s*"([^"]*)"%s*:%s*(.-)%s*%)')
+  if not body then return nil, L["No Pawn scale found. Copy it in Pawn with \"Export\" and paste it here."] end
+  local vals = {}
+  for k, v in body:gmatch("([%a_][%w_]*)%s*=%s*(-?[%d%.]+)") do vals[k] = v end
+  local w, unknown = {}, {}
+  if fromPawn(vals, w, unknown) == 0 then return nil, L["No Pawn scale found. Copy it in Pawn with \"Export\" and paste it here."] end
+  table.sort(unknown)
+  return (name ~= "" and name or nil), w, unknown
+end
+function GV.PawnExport()
+  local c, out = GV.CustomWeights(), {}
+  for _, st in ipairs(FLT.GEAR_CUSTOM_STATS or {}) do
+    local v, key = tonumber(c[st[1]]), PAWN_OUT[st[1]]
+    if v and v ~= 0 and key then out[#out + 1] = key .. "=" .. (string.format("%.3f", v):gsub("0+$", ""):gsub("%.$", "")) end
+  end
+  return string.format('( Pawn: v1: "%s": %s )', (GV.ProfileName():gsub('"', "'")), table.concat(out, ", "))
+end
+
 -- the planner's spec drop-down: the class's three specs, the one in use (nil = active spec) and the active one
 function GV.Specs()
   if not W then buildWeights() end
@@ -565,14 +798,19 @@ end
 -- own arrows (tools/art/arrows.py); the client's Arrow-Up-Up was tiny and odd in the tooltip (beta10)
 local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or FLT.ASSET_ROOT or "Interface\\AddOns\\Try404Forever\\Assets\\"
 local OFA = "|cffc8961eTRY404|r "  -- dark yellow (user 16.10.)
-local UP = OFA .. "|T" .. ASSET .. "icon_arrow_up:16:16:0:0|t "
-local DOWN = OFA .. "|T" .. ASSET .. "icon_arrow_down:16:16:0:0|t "
+-- 6.5.0-beta18 (user 29.11.: "Tooltip von Pawn besser ... OFA weg lassen, stattdessen den jeweiligen spec ... in klassenfarbe ... der pfeil
+-- von pawn ... das wort Upgrade kann dann auch weg"): "<spec or profile>: <arrow> +35%"; up = the client's own bag upgrade arrow
+-- (atlas bags-greenarrow, in the Forever client - nothing of Pawn), down = our red arrow
+local UP = "|A:bags-greenarrow:16:15|a"
+local DOWN = "|T" .. ASSET .. "icon_arrow_down:16:16:0:0|t"
 GV.UP, GV.DOWN = UP, DOWN
+local nameLine -- (below)
+local function who() return nameLine(GV.DisplayName() or "OneForAll") end
 -- "OFA <gold star> Wishlist" in item tooltips (user 03.11.), the star tinted like the wishlist star
 GV.WISH = OFA .. "|T" .. ASSET .. "icon_star:16:16:0:0:64:64:0:64:0:64:255:209:64|t " -- the word "Wishlist" is added where shown (translated)
--- tooltip: green "Upgrade: 30%" with an arrow up, red "Downgrade: 12%" with an arrow down (like the user's example);
+-- tooltip: green "<spec>: <arrow> +30%", red "<spec>: <arrow> -12%" (Pawn's look since 6.5.0-beta18; before "OFA Upgrade: 30%");
 -- Quality of Life switch "gearValue", on by default (user 16.10.)
-function GV.TooltipLine(tt, id, itemLink)
+local function drawLine(tt, id, itemLink, label, compact)
   local _, _, _, loc, _, cid, sub = GetItemInfoInstant(id)
   if not (loc and FLT.GEAR_LOC_SLOTS and FLT.GEAR_LOC_SLOTS[loc]) or not FLT.GearCanUse(loc, cid, sub) then return end
   local kind, pct, slot, sKind, sPct, sd, iPct, siPct, wornThere, partner, hand, inBank = GV.Change(id, itemLink)
@@ -591,36 +829,112 @@ function GV.TooltipLine(tt, id, itemLink)
     which = "  |cffb0b0b0" .. L["(alone against your two-hander - nothing for the other hand in your bags or bank)"] .. "|r"
   end
   local function note(extra)
+    if compact then return end -- the other specs: one line each
     local t = extra and extra:gsub("^%s+", "")
     if t and t ~= "" then tt:AddLine("      " .. t, 0.69, 0.69, 0.69, true) end -- wraps to the tooltip width
   end
   -- ip: % of the replaced item; mode "item" shows it instead, "both" first with the whole gear's in brackets (6.2.13)
-  local function line(k, p, extra, ip)
+  local function line(k, p, extra, ip, lab)
+    lab = lab or label
     -- only an upgrade or a downgrade has a line ("same" has no %: with "Both" it asked GV.Pct(nil) - 6.2.14-beta2, user 22.11.)
     if (k ~= "up" and k ~= "down") or not p then return end
     local shown, more = p, ""
     if ip and mode == "item" then shown = ip
     elseif ip and mode == "both" then shown, more = ip, " " .. string.format(L["(overall %s%%)"], GV.Pct(p)) end
-    if k == "up" then tt:AddLine(UP .. string.format(L["Upgrade: %s%%"], GV.Pct(shown)) .. more, 0.25, 1, 0.25)
-    elseif k == "down" then tt:AddLine(DOWN .. string.format(L["Downgrade: %s%%"], GV.Pct(shown)) .. more, 1, 0.3, 0.3) end
+    if k == "up" then tt:AddLine(lab .. UP .. "+" .. GV.Pct(shown) .. "%" .. more, 0.25, 1, 0.25)
+    elseif k == "down" then tt:AddLine(lab .. DOWN .. " -" .. GV.Pct(shown) .. "%" .. more, 1, 0.3, 0.3) end
     -- the grey note in brackets on its own line below (6.4.0-beta5, user 27.11.: "sonst wird der tooltip so gross")
     note(extra)
   end
   if kind == "new" then
     -- no "item against item" here: against a Value of 0 there is no %; the whole gear's % when there is one
     if pct then line("up", pct, "  |cffb0b0b0" .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]) .. "|r")
-    else tt:AddLine(UP .. (wornThere and L["Upgrade (worn item has no value for you)"] or L["Upgrade (slot empty)"]), 0.25, 1, 0.25) end
+    else tt:AddLine(label .. UP .. " " .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]), 0.25, 1, 0.25) end
     return
   end
   -- about as good as the worn item (less than 0.1 % of the whole gear): a grey line instead of none, so it is clear it was
   -- compared (6.2.14-beta6, Discord 21.11.: "wieso diese items nicht verglichen werden" - Crimson Silk Vest against
   -- Violet Sorcerer's Robes, -5 Intellect / +3 spell power)
-  if kind == "same" then tt:AddLine(OFA .. L["About the same value as your worn item"], 0.7, 0.7, 0.7); return end
+  if kind == "same" then tt:AddLine(label .. L["About the same value as your worn item"], 0.7, 0.7, 0.7); return end
   line(kind, pct, which, iPct)
   -- set bonuses (6.2.2, user 09.11.): a second line with the bonus it loses / completes, e.g. green "Upgrade: 8%" and
   -- red "Downgrade: 5% (set bonus lost)" - the item itself is better, worn now it costs the bonus
-  if sKind then
-    line(sKind, sPct, "  |cffb0b0b0" .. (sd < 0 and L["(set bonus lost)"] or L["(with set bonus)"]) .. "|r", siPct)
+  -- the same item counting the set bonus: indented, the reason first and no spec name (6.5.0-beta21, user 29.11.: "zwei eintraege
+  -- von uns ... mit unterschiedlichen werten" - with the spec name it looked like a second spec)
+  if sKind and not compact then
+    line(sKind, sPct, nil, siPct, "    |cffb0b0b0" .. (sd < 0 and L["(set bonus lost)"] or L["(with set bonus)"]) .. "|r ")
+  end
+end
+
+-- the other specs / own weight profiles shown under the line (6.5.0-beta19, user 29.11.: "show other specs als dropdown ... standard ist
+-- immer der aktive ... dann alle zur auswahl die angelegt sind"): keys "s1"-"s3" (the class's specs) and "p1".. (profiles), chosen per
+-- character in OneForAllCharDB.gvOther; the active one is always the first line and not repeated
+function GV.ActiveKey()
+  if not W then buildWeights() end
+  local pick = type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSpec
+  if pick == "custom" then local _, cur = GV.Profiles(); return "p" .. cur end
+  if type(pick) == "number" then return "s" .. pick end
+  if type(pick) == "string" and pick:sub(1, 5) == "pawn:" and specName == "Pawn" then return pick end
+  return autoTree and ("s" .. autoTree) or nil
+end
+function GV.OtherSpecs()
+  local out = {}
+  local specs = GV.Specs()
+  for i, sp in ipairs(specs) do out[#out + 1] = { key = "s" .. i, label = L[sp.name] } end
+  for i, pr in ipairs((GV.Profiles())) do out[#out + 1] = { key = "p" .. i, label = pr.name } end
+  for _, sc in ipairs(GV.PawnScales()) do out[#out + 1] = { key = sc.key, label = sc.name, pawn = true } end
+  return out
+end
+-- runs fn with the weights of another spec / profile (their own caches; the active one is untouched)
+function GV.WithSpec(key, fn)
+  if not W then buildWeights() end
+  local pick = tonumber(key:match("^s(%d)$")) or (key:sub(1, 5) == "pawn:" and key) or nil
+  local pn = tonumber(key:match("^p(%d+)$"))
+  if pn then
+    local list, cur = GV.Profiles()
+    pick = list[pn] and (pn == cur and OneForAllCharDB.gearCustom or list[pn].w)
+    if type(pick) ~= "table" then return end
+  end
+  if not pick then return end
+  local c = alt[key]
+  if not c then
+    c = { values = {}, worn = {} }
+    c.W, c.name = weightsFor(pick)
+    if not c.W then return end
+    alt[key] = c
+  end
+  if c.gen ~= GV.gen then wipe(c.worn); c.gearSum = nil; c.gen = GV.gen end
+  local sW, sN, sV, sWo, sS = W, specName, values, worn, gearSum
+  W, specName, values, worn, gearSum = c.W, c.name, c.values, c.worn, c.gearSum
+  local ok = pcall(fn)
+  c.gearSum = gearSum
+  W, specName, values, worn, gearSum = sW, sN, sV, sWo, sS
+  return ok
+end
+-- "Hunter: Beast Mastery" -> "Beast Mastery": Pawn's scale names start with the class (6.5.0-beta23, user 29.11.: "schoener waere es ohne
+-- das Hunter sonst wird der tooltip so lange"); only the player's own class is cut off
+local function noClass(name)
+  local loc = UnitClass("player")
+  if type(name) == "string" and type(loc) == "string" and loc ~= "" and name:sub(1, #loc + 2) == loc .. ": " then return name:sub(#loc + 3) end
+  return name
+end
+GV.NoClass = noClass
+nameLine = function(name)
+  name = noClass(name)
+  local _, cls = UnitClass("player")
+  local c = cls and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[cls]
+  local hex = c and (c.colorStr or string.format("ff%02x%02x%02x", (c.r or 1) * 255, (c.g or 1) * 255, (c.b or 1) * 255)) or "ffc8961e"
+  return "|c" .. hex .. name .. ":|r "
+end
+function GV.TooltipLine(tt, id, itemLink)
+  drawLine(tt, id, itemLink, who(), false)
+  local pick = type(OneForAllCharDB) == "table" and OneForAllCharDB.gvOther
+  if type(pick) ~= "table" or not next(pick) then return end
+  local active = GV.ActiveKey()
+  for _, o in ipairs(GV.OtherSpecs()) do
+    if pick[o.key] and o.key ~= active then
+      GV.WithSpec(o.key, function() drawLine(tt, id, itemLink, nameLine(o.label), true) end)
+    end
   end
 end
 
@@ -634,7 +948,7 @@ function GV.Debug(itemString)
   if not id then say(L["Point at an item (or shift-click it into the line), then type /ofa gv."]) return end
   if not W then buildWeights() end
   local name = (GetItemInfo and GetItemInfo(id)) or ("item:" .. id)
-  say(string.format(L["Gear Value of %s - weights: %s, level %d"], name, L[specName or "Leveling"], UnitLevel("player") or 0))
+  say(string.format(L["Gear Value of %s - weights: %s, level %d"], name, GV.DisplayName() or L["Leveling"], UnitLevel("player") or 0))
   local v, d, equipped, base, replaced, sd = GV.Upgrade(id, link)
   local tot = gearTotal()
   if not v then say(L["No Value (not gear for you, or no item data yet)."]) return end

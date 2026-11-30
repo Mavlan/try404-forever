@@ -1,4 +1,5 @@
 local _, FLT = ...
+local GetItemCount = GetItemCount or (C_Item and C_Item.GetItemCount) -- (the Forever client has only C_Item.GetItemCount)
 
 -- Merchant's Favor calculator (6.2.18-beta16, user 27.11.2026: "einen gewuenschten Favor Wert eintragen ... anhand eines scans
 -- ermittelt was der guenstigste weg dahin ist"): which Waylaid Crates (Data/FavorCrates.lua) to buy and fill with which bundle so

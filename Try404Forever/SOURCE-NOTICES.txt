@@ -2,7 +2,7 @@ TRY404 source and attribution notes — 2026-11-20
 
 Upstream OneForAll: Copyright (C) 2026 Smoergi and contributors.
 Source: https://github.com/smoergi/OneForAll_Forever
-Baseline: OneForAll 6.3.0; selected features and fixes from the locally archived 6.4.0-beta15 distribution.
+Baseline: OneForAll 6.3.0; selected features, fixes and data from OneForAll 6.4.0 and 6.5.0 release distributions.
 TRY404 is a modified, independently maintained version. See README.txt for
 our changes and dates; GPL-3.0-or-later applies to OneForAll-derived code.
 

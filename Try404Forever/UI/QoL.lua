@@ -16,9 +16,11 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
-  ahSource = "6.4.0",
-  dungeonPos = "6.4.0",
-  miniDungeonMap = "6.4.0",
+  bagsAH = "6.5.0",
+  restock = "6.5.0",
+  questLeftovers = "6.5.0",
+  mapFogTint = "6.5.0",
+  mmAutoClose = "6.5.0",
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -161,10 +163,32 @@ local function showNeverList(owner, onChange, src)
         if not name then missing = true end
         r.id = id
         r.icon:SetTexture(icon)
-        r.text:SetText(name or (L["Item"] .. " " .. id))
+        r.text:SetText((name or (L["Item"] .. " " .. id)) .. (src.label and ("  |cffb8b0a0" .. src.label(id) .. "|r") or ""))
         local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
         if c then r.text:SetTextColor(c.r, c.g, c.b) else r.text:SetTextColor(0.92, 0.90, 0.84) end
-        r.x:SetScript("OnClick", function() src.remove(id); m.fill(); if onChange then onChange() end end)
+        -- an editable amount (6.5.0-beta5, user 29.11.: "wo trage ich nun dort meine menge ein?" - the Restock list)
+        if src.amount then
+          if not r.num then
+            local e = FLT.SkinBlizz(CreateFrame("EditBox", nil, r, "InputBoxTemplate")); r.num = e
+            e:SetSize(46, 18); e:SetPoint("RIGHT", r.x, "LEFT", -8, 0); e:SetAutoFocus(false); e:SetNumeric(true); e:SetMaxLetters(4); e:SetJustifyH("CENTER")
+            local function save(self)
+              local v = tonumber(self:GetText())
+              if self.id and v and v > 0 and neverMenu.src.amount then neverMenu.src.amount(self.id, v) end
+              if self.id and neverMenu.src.amount then self:SetText(tostring(neverMenu.src.amount(self.id) or "")) end
+            end
+            e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+            e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+            e:SetScript("OnEditFocusLost", save)
+            e:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["How many to keep"]); GameTooltip:AddLine(L["Type the amount and press Enter."], 1, 1, 1, true); GameTooltip:Show() end)
+            e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+          end
+          r.num.id = id; r.num:SetText(tostring(src.amount(id) or "")); r.num:Show(); r.text:SetWidth(170)
+        elseif r.num then r.num.id = nil; r.num:Hide(); r.text:SetWidth(222)
+        else r.text:SetWidth(222) end
+        r.x:SetScript("OnClick", function()
+          if src.hideOnRemove then m:Hide(); src.remove(id); return end -- (asks first: the dialog must not sit under this list)
+          src.remove(id); m.fill(); if onChange then onChange() end
+        end)
         r:Show()
       else
         r.id = nil; r:Hide()
@@ -526,6 +550,8 @@ local function createQoLPanel(parent)
     button(collectRow, N"Reset", 60, N"Puts the minimap button collector back to its default place next to the minimap.", function() if FLT.ResetMinimapCollector then FLT.ResetMinimapCollector() end end)
   end
   choice(g, N"Bar opens", N"Where the bar opens next to the OneForAll button.", N"Automatic: towards the middle of the screen.", "mmDir", Q.MM_DIR_OPTIONS, nil, 24)
+  -- 6.5.0 (Discord, two posts): the bar closes after a few seconds without the mouse on it
+  choice(g, N"Bar closes after", N"The bar closes by itself when the mouse is not on it.", N"Counts while the mouse is neither on the bar nor on the OneForAll button. Never: the bar stays open until you click the button again.", "mmAutoClose", Q.MM_CLOSE_OPTIONS, nil, 24)
   hideRow = row(g, N"Hide the OneForAll button", N"No OneForAll button at the minimap.", N"Open OneForAll from the game's AddOns list at the minimap or with /ofa. Not together with \"Collect minimap buttons\": the bar needs its button.")
   switch(hideRow, g, "mmHide", nil, nil, paintMinimap)
   refreshers[#refreshers + 1] = paintMinimap
@@ -542,6 +568,25 @@ local function createQoLPanel(parent)
   check(g, N"Quicker loot", N"Takes everything at once when the game auto loots.", N"Instead of item by item.", "quickLoot")
   g = group(c, N"Merchants")
   check(g, N"Auto repair", N"Repairs all gear at merchants that can repair.", nil, "autoRepair")
+  -- 6.5.0 (Discord .sacco 13 votes, joncold 7 votes): buys what is missing of this character's list
+  check(g, N"Restock at merchants", N"Buys what is missing of your restock list at merchants.", N"Your list per character: reagents (Ankh, Symbol of Kings ...), arrows, bullets, food. Drop an item on \"Add item\" while you carry the amount to keep - OneForAll then buys up to that amount at every merchant that sells it for gold. Hold Shift at the merchant to skip.", "restock")
+  do
+    local r = row(g, N"Restock list", N"Items to keep and how many (this character).", nil, 24)
+    local b = dropButton(r, 110)
+    local function show() local n = #Q.GetRestockItems(); b:SetLabel(n == 1 and L["1 item"] or string.format(L["%d items"], n)) end
+    local RS = { get = Q.GetRestockItems, remove = Q.RemoveRestock, clear = Q.ClearRestock, title = N"Restock list",
+      empty = N"Nothing on the list. Carry the amount you want to keep, pick the item up in your bags and drop it on \"Add item\".",
+      removeTip = N"No longer bought at merchants.", confirm = N"Remove all items from your restock list?",
+      amount = function(id, v) local l = Q.RestockList(); if v and l[id] then l[id] = math.floor(v) end; return l[id] end }
+    b:SetScript("OnClick", function(self) showNeverList(self, show, RS) end)
+    local function take()
+      local t, id; if GetCursorInfo then t, id = GetCursorInfo() end -- (not "and": that keeps only the first value)
+      if t == "item" and id then Q.AddRestock(id); if ClearCursor then ClearCursor() end; show() end
+    end
+    local add = button(r, N"Add item", 90, N"Pick up the item in your bags and drop it here - the amount you carry is kept.", take)
+    add:SetScript("OnReceiveDrag", take)
+    refreshers[#refreshers + 1] = show
+  end
   check(g, N"Sell junk", N"Sells all grey items when you open a merchant.", N"Also the items on your own junk list: click an item in your bags with the junk list key (default Alt + right-click) to put it on the list or take it off. Hold Shift at the merchant to skip.", "sellJunk")
   -- the click for the junk list (6.2.12-beta3, user 18.11.: other addons use Alt + right-click too)
   choice(g, N"Junk list key", N"The click that puts an item in your bags on the junk list.", N"Choose another one when an addon of yours uses Alt + right-click on bag items. Clicking again takes the item off the list.", "junkKey", Q.JUNK_KEY_OPTIONS, nil, 24)
@@ -563,6 +608,8 @@ local function createQoLPanel(parent)
   g = group(c, N"Full bags")
   check(g, N"Bags full helper", N"When loot does not fit, offers to destroy the cheapest item.", N"Suggests the cheapest item in your bags (value x stack), destroys it and loots with one click. Quest items, library books, recipes, set pieces, profession tools and items without value are never suggested. Items better than grey need a second click. /ofa cheapest shows it any time.", "bagsFull")
   check(g, N"Only grey and white items", N"The helper only suggests poor and common items.", nil, "bagsLowOnly", 24)
+  -- 6.5.0 (Discord, 16 votes): items worth more at the auction house are not suggested before cheaper ones
+  check(g, N"Value by auction price", N"Counts an item's auction price when it is higher than its sell price.", N"With Auctionator or TradeSkillMaster prices (Loot & Vendors > Auction prices from): an item that sells well at the auction house is no longer the first to go just because a merchant pays little for it.", "bagsAH", 24)
   do -- items the player put on the "never suggest" list
     local r = row(g, N"Never suggested", N"Items you blocked with the X button in the helper.", N"Open the list to allow single items again, or remove all.", 24)
     local b = dropButton(r, 110)
@@ -579,12 +626,27 @@ local function createQoLPanel(parent)
       removeTip = N"This loot opens the bags full helper again.", confirm = N"Remove all items from the\n\"never opens for\" list?" }
     b:SetScript("OnClick", function(self) showNeverList(self, show, IGN) end)
     local function take()
-      local t, id = GetCursorInfo and GetCursorInfo()
+      local t, id; if GetCursorInfo then t, id = GetCursorInfo() end -- (not "and": that keeps only the first value)
       if t == "item" and id then Q.AddIgnore(id); if ClearCursor then ClearCursor() end; show() end
     end
     local add = button(r, N"Add item", 90, N"Pick up an item in your bags and drop it here.", take)
     add:SetScript("OnReceiveDrag", take)
     refreshers[#refreshers + 1] = show
+  end
+  do -- 6.5.0 (Discord dopeone, 12 votes): leftover quest items in the bags
+    local r = row(g, N"Leftover quest items", N"Quest items in your bags whose quests are all done.", N"Items that mobs drop for a quest (quest data of QuestieDB): when every such quest is done and none is in your quest log, they are listed here, and their tooltip says so. The X deletes all of that item from your bags (asked first). Items that start a quest are never listed.", 24)
+    local QI = { title = N"Leftover quest items", empty = N"No leftover quest items in your bags.",
+      removeTip = N"Deletes all of this item from your bags.", confirm = N"Delete all leftover quest items from your bags?", hideOnRemove = true,
+      get = function() local out = {}; for id in pairs(Q.LeftoverQuestItems()) do out[#out + 1] = id end; table.sort(out); return out end,
+      label = function(id) local e = Q.LeftoverQuestItems()[id]; return e and ("x" .. e.count) or "" end }
+    QI.remove = function(id)
+      local e = Q.LeftoverQuestItems()[id]
+      if e then UI.Confirm(string.format(L["Delete %s from your bags?"], e.link or ("item " .. id)), function() Q.DeleteLeftover(id) end, L["Delete"]) end
+    end
+    QI.clear = function() for id in pairs(Q.LeftoverQuestItems()) do Q.DeleteLeftover(id) end end
+    local scan = button(r, N"Scan bags", 100, N"Lists the leftover quest items in your bags.", nil)
+    scan:SetScript("OnClick", function(self) showNeverList(self, nil, QI) end)
+    newTag(r, r.label, "questLeftovers")
   end
   g = group(c, N"Loot feed")
   check(g, N"Show loot feed", N"Looted items and money float up next to your character.", N"Like scrolling combat text.", "lootFeed")
@@ -698,6 +760,40 @@ local function createQoLPanel(parent)
   check(g, N"Boss drops", N"Shows which dungeon boss drops an item.", nil, "bossDrops")
   check(g, N"Gear Value", N"Upgrade or downgrade in % against what you wear.", N"On gear you can use: how much better (green) or worse (red) it is than what you wear, weighted for your talent spec like Armory > Gear Planner. Also a green arrow on upgrades in your bags, the loot roll window and quest rewards, and a gold star for wishlist items (/ofa rolltest shows an example).", "gearValue")
   choice(g, N"Gear Value shows", N"Which change in % the tooltip line shows.", N"Whole gear: how much the item changes all the gear you wear. Item against item: against the item it replaces (bigger numbers). Both: \"65% (overall 6%)\". The arrows stay the same.", "gvMode", Q.GV_MODE_OPTIONS, nil, 24)
+  -- more specs / own weight profiles as extra lines (6.5.0-beta19, user 29.11.: "show other specs als dropdown ... standard ist immer der
+  -- aktive ... nicht veraenderbar ... dann alle zur auswahl die angelegt sind"), per character (the specs are the class's)
+  do
+    local r = row(g, N"Show other specs", N"More specs or own weight profiles as extra lines in the tooltip.", N"The line of your active spec (the one the Gear Planner uses) is always there. Pick more specs or own weight profiles (Armory > Gear Planner > Edit custom weights) here: each gets its own line below it. For this character.", 24)
+    local b = dropButton(r, 140)
+    if UI.NewMark then local m = UI.NewMark(r, string.format(L["New in OneForAll %s."], "6.5.0")); m:SetPoint("RIGHT", b, "LEFT", -6, 0) end -- TODO.md "Neu-Markierungen"
+    local function chosen()
+      if type(OneForAllCharDB) ~= "table" then return {} end
+      if type(OneForAllCharDB.gvOther) ~= "table" then OneForAllCharDB.gvOther = {} end
+      return OneForAllCharDB.gvOther
+    end
+    local function show()
+      local GV, n = FLT.GearValue, 0
+      if GV and GV.OtherSpecs then
+        local active, t = GV.ActiveKey(), chosen()
+        for _, o in ipairs(GV.OtherSpecs()) do if t[o.key] and o.key ~= active then n = n + 1 end end
+      end
+      b:SetLabel(n == 0 and L["None"] or string.format(L["%d more"], n))
+    end
+    local function open(self)
+      local GV = FLT.GearValue; if not (GV and GV.OtherSpecs) then return end
+      local active, t = GV.ActiveKey(), chosen()
+      local opts = { { key = "#", label = L["Your active spec is always shown."], header = true } }
+      for _, o in ipairs(GV.OtherSpecs()) do
+        if o.key ~= active then opts[#opts + 1] = { key = o.key, label = o.pawn and ("Pawn: " .. o.label) or o.label, checked = t[o.key] and true or false } end
+      end
+      UI.OpenDropDown(self, opts, nil, function(k)
+        if k == "#" then return end
+        t[k] = not t[k] or nil; show(); open(self) -- several at once: the list opens again
+      end, 220)
+    end
+    b:SetScript("OnClick", open)
+    refreshers[#refreshers + 1] = show
+  end
   check(g, N"Arrow color by armor type", N"Yellow arrow for upgrades in a lighter armor type.", N"The green arrow stays for upgrades in the best armor type of your class. Upgrades in a lighter type get a yellow arrow: warriors and paladins wear plate from level 40 (mail before), hunters and shamans mail from 40 (leather before), rogues and druids leather. Cloaks, jewelry, shields and weapons are not affected. Needs \"Gear Value\".", "arrowTiers", 24)
   check(g, N"Short green stats", N"Long \"Equip:\" lines as short stats, e.g. \"+1% Hit\".", N"\"Equip: Improves your chance to hit by 1%.\" becomes \"+1% Hit\", spell damage and healing get a line each, and \"Enchanted:\" lines put the number first. Lines it does not know stay as they are. Hover the item again after switching.", "shortStats")
   check(g, N"Hide \"appearance not collected\"", N"No more blue \"You haven't collected this appearance\" line on items.", N"Also hides \"You've collected this appearance, but not from this item\". Hover the item again after switching.", "hideAppearance")
@@ -823,11 +919,13 @@ local function createQoLPanel(parent)
     hint(sl, N"Unexplored areas", N"How visible the parts you have not explored yet are: 0 % hidden, 100 % fully shown. Mouse wheel or drag.")
     local function show()
       local v = Q.Get("mapFogAlpha") or 100; sl:SetValue(v); val:SetText(v .. " %")
-      local on = Q.Get("mapFog") and true or false; sl:SetAlpha(on and 1 or 0.4); sl:EnableMouse(on); sl:EnableMouseWheel(on)
+      local on = (Q.Get("mapFog") or (Q.Get("mapFogTint") or "off") ~= "off") and true or false; sl:SetAlpha(on and 1 or 0.4); sl:EnableMouse(on); sl:EnableMouseWheel(on)
     end
     refreshers[#refreshers + 1] = show
     r.cb:HookScript("OnClick", show) -- greyed out while Remove Fog is off
   end
+  -- 6.5.0 (Discord, three posts): the unexplored parts in a colour, so they stand out
+  choice(g, N"Tint unexplored areas", N"Colours the parts you have not explored yet.", N"The unexplored parts of a zone map are shown in the chosen colour (also without Remove Fog; its slider sets how visible they are), so you see at a glance where you have not been.", "mapFogTint", Q.FOG_TINT_OPTIONS, nil, 24)
   check(g, N"Zone level range", N"The zone's level range at the top right of the world map and when you hover a zone.", N"At the top right of a zone map, and behind the zone name when you hover a zone on the continent map. Gold: your level, red: still too low, grey: you are above it.", "mapZoneLevel")
   g = group(c, N"Dungeons")
   local dungeonPositionRow = check(g, N"Show my position on dungeon maps", N"Show your position on supported dungeon maps.", N"Uses navigation tracking while inside a dungeon; turn this off to stop locating and restore your tracked target.", nil, nil,

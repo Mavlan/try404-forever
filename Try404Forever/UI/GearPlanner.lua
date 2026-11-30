@@ -453,8 +453,10 @@ local function buildIndex()
   end
   -- sets: only the ones you can get now (st 1); "source not known yet" (st 2, new Forever raid sets) and "not in Forever yet"
   -- (st 0) are not suggested (6.2.12, Discord Dannie 18.11.)
+  -- only your own faction's sets and reputations (6.4.1, Discord jadyn_karn: The Defilers and League of Arathor both suggested)
+  local myRepSide = UnitFactionGroup and SIDE[UnitFactionGroup("player")]
   for _, s in ipairs(FLT.ARMORY_SETS or {}) do
-    if s.st == 1 then
+    if s.st == 1 and not (s.side and s.side ~= "" and myRepSide and s.side ~= myRepSide) then
       for _, it in ipairs(s.i or {}) do
         local source = (type(it[6]) == "table" and it[6][1]) or s.n
         add(it[1], it[2], it[4], FLT.ArmorySourceText and FLT.ArmorySourceText(source) or NM(source), s.lv)
@@ -463,7 +465,7 @@ local function buildIndex()
   end
   local RANK = { [4] = L["Friendly"], [5] = L["Honored"], [6] = L["Revered"], [7] = L["Exalted"] }
   for _, f in ipairs(FLT.ARMORY_REPUTATION or {}) do
-    if f.st ~= 0 then
+    if f.st ~= 0 and not (f.side and f.side ~= "" and myRepSide and f.side ~= myRepSide) then
       for _, it in ipairs(f.i or {}) do
         if it[7] == "gear" then add(it[1], it[2], it[4], NM(f.n) .. (RANK[it[6]] and (" (" .. RANK[it[6]] .. ")") or ""), nil) end
       end
@@ -884,23 +886,43 @@ function UI.CreateGearPlanner(parent)
     GameTooltip:Show()
   end)
   specBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- "Use Pawn" in the top right corner, only with Pawn installed (6.5.0-beta24, user 29.11.: "Use Pawn as Active Spec ... das von pawn"):
+  -- the specs take the weights of Pawn's scale with the same name
+  -- small, bottom right above "Reset" (beta26, user 29.11.: "vielleicht unten rechts, da ist noch genug platz"; beta25 above the head slot)
+  local pawnCb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, left, "UICheckButtonTemplate"))
+  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 38); pawnCb:Hide()
+  pawnCb.label = newText(pawnCb, "GameFontNormalSmall"); pawnCb.label:SetPoint("RIGHT", pawnCb, "LEFT", -1, 0); pawnCb.label:SetText("Pawn")
+  pawnCb:SetHitRectInsets(-30, 0, 0, 0) -- (the label counts as the switch too)
+  pawnCb:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Use Pawn"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Your specs take the weights of Pawn's scale with the same name (e.g. \"Hunter: Beast Mastery\") - here, in tooltips, bags and loot rolls. A change in Pawn counts at once. A spec without such a scale keeps OneForAll's weights."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  pawnCb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local refreshSlots -- forward
   local function afterWeights() refreshSlots(); f.paintSlots(); refreshList() end
+  pawnCb:SetScript("OnClick", function(self) if FLT.GearValue and FLT.GearValue.HasPawn and FLT.GearValue.HasPawn() then FLT.GearValue.SetUsePawn(self:GetChecked()); afterWeights() end end)
   specBtn:SetScript("OnClick", function(self)
     local GV = FLT.GearValue; if not GV then return end
     local specs, pick, auto = GV.Specs()
     local opts = { { key = 0, label = L["Active spec"] .. (auto and specs[auto] and ("  |cffb0b0b0(" .. L[specs[auto].name] .. ")|r") or "") } }
     for i, sp in ipairs(specs) do opts[#opts + 1] = { key = i, label = L[sp.name] } end
-    -- own weights (5.7.3, Discord sparkledooks, user 27.10.)
-    opts[#opts + 1] = { key = "custom", label = L["Custom weights"] }
-    opts[#opts + 1] = { key = "edit", label = "|cffd9a63a" .. L["Edit custom weights..."] .. "|r" }
-    UI.OpenDropDown(self, opts, pick or 0, function(k)
+    -- own weights (5.7.3, Discord sparkledooks, user 27.10.); several named profiles since 6.5.0-beta17
+    local profiles, cur = GV.Profiles()
+    for i, pr in ipairs(profiles) do opts[#opts + 1] = { key = "p" .. i, label = pr.name } end
+    -- the scales shown in Pawn, read live from Pawn (6.5.0-beta22)
+    for _, sc in ipairs(GV.PawnScales and GV.PawnScales() or {}) do opts[#opts + 1] = { key = sc.key, label = "Pawn: " .. sc.name } end
+    -- no own weights (all deleted, beta25): "Add custom weights..." makes one and opens the editor
+    opts[#opts + 1] = { key = "edit", label = "|cffd9a63a" .. (cur > 0 and L["Edit custom weights..."] or L["Add custom weights..."]) .. "|r" }
+    UI.OpenDropDown(self, opts, pick == "custom" and ("p" .. cur) or pick or 0, function(k)
       if k == "edit" then
-        GV.SetSpec("custom"); afterWeights()
+        if cur > 0 then GV.SetSpec("custom") else GV.NewProfile() end
+        afterWeights()
         if UI.ShowWeightEditor then UI.ShowWeightEditor(afterWeights) end
         return
       end
-      GV.SetSpec(k ~= 0 and k or nil)
+      local pn = type(k) == "string" and tonumber(k:match("^p(%d+)$"))
+      if pn then GV.SelectProfile(pn) else GV.SetSpec(k ~= 0 and k or nil) end
       afterWeights()
     end, 220)
   end)
@@ -1046,7 +1068,9 @@ function UI.CreateGearPlanner(parent)
     -- the spec the Value is for (talent tree with the most points)
     local spec = FLT.GearValue and FLT.GearValue.SpecName()
     who:SetText(name .. "  |cffb0b0b0" .. string.format(L["Level %s"], lvl) .. (spec and "  " .. FLT.DOT or "") .. "|r")
-    specBtn.text:SetText(spec and L[spec] or ""); specBtn:SetShown(spec ~= nil)
+    local GVx = FLT.GearValue
+    specBtn.text:SetText(spec and ((GVx.DisplayName and GVx.DisplayName() or L[spec]) .. (GVx.FromPawn and GVx.FromPawn() and "  |cff8fd16a(Pawn)|r" or "")) or ""); specBtn:SetShown(spec ~= nil)
+    pawnCb:SetShown(GVx and GVx.HasPawn and GVx.HasPawn() or false); pawnCb:SetChecked(GVx and GVx.UsePawn and GVx.UsePawn() or false)
     specBtn:SetWidth((specBtn.text:GetStringWidth() or 60) + 18)
     -- centre name + spec together
     head:SetWidth((who:GetStringWidth() or 100) + 2 + specBtn:GetWidth())
@@ -2049,7 +2073,10 @@ function UI.CreateGearPlanner(parent)
             -- and kept until gear or spec changed - Timbermaw tunic missing, only Hand of Justice for a trinket)
             if j ~= nil then judged[jk] = j end
           end
-          if j then e.delta = j; n = n + 1; list[n] = e end
+          if j then e.delta = j; n = n + 1; list[n] = e
+          -- librams, idols and totems (6.4.1, Discord zerotokraken: "no Librams for any level range"): their effects are no
+          -- plain stats, so they have no Value - listed anyway (after the upgrades, by level)
+          elseif e.cid == 4 and e.sub and e.sub >= 7 and e.sub <= 9 and (j == false or GetItemInfo(e.id)) then e.delta = nil; n = n + 1; list[n] = e end
         end
         for i = #list, n + 1, -1 do list[i] = nil end
         right.laterTries = later and (right.laterTries or 0) + 1 or 0 -- at most 5 more passes (lean)
@@ -2197,7 +2224,7 @@ function UI.ShowWeightEditor(onChange)
   local GV = FLT.GearValue; if not GV then return end
   if not editor then
     local f = CreateFrame("Frame", "OneForAllWeightEditor", UIParent)
-    f:SetSize(560, 640); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG") -- 6.2.13: 39 stats in 2 columns
+    f:SetSize(600, 640); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG") -- 6.2.13: 39 stats in 2 columns
     f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllWeightEditor") end
@@ -2205,13 +2232,46 @@ function UI.ShowWeightEditor(onChange)
     local close = UI.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
     local t = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); t:SetPoint("TOPLEFT", 18, -16); t:SetText(L["Custom weights"])
     t:SetTextColor(1, 0.82, 0.20)
-    local d = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); d:SetPoint("TOPLEFT", 18, -38); d:SetWidth(520); d:SetJustifyH("LEFT")
+    -- the profile: its name (Enter renames it) and the list to switch, add or delete one (6.5.0-beta17, user 29.11.)
+    local nb = FLT.SkinBlizz(CreateFrame("EditBox", nil, f, "InputBoxTemplate")); f.nameBox = nb
+    nb:SetSize(190, 20); nb:SetPoint("TOPLEFT", 200, -14); nb:SetAutoFocus(false); nb:SetMaxLetters(40)
+    local function rename(self)
+      local _, cur = GV.Profiles(); GV.RenameProfile(cur, self:GetText()); self:SetText(GV.ProfileName())
+      if f.onChange then f.onChange() end
+    end
+    nb:SetScript("OnEnterPressed", function(self) rename(self); self:ClearFocus() end)
+    nb:SetScript("OnEditFocusLost", rename)
+    nb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    nb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(L["Profile name"]); GameTooltip:AddLine(L["Type a name and press Enter."], 1, 1, 1, true); GameTooltip:Show() end)
+    nb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local pb = UI.GoldButton(f, L["Profiles"], 110, 22, nil, 12); pb:SetPoint("LEFT", nb, "RIGHT", 10, 0)
+    if UI.NewMark then local m = UI.NewMark(f, string.format(L["New in OneForAll %s."], "6.5.0")); m:SetPoint("LEFT", pb, "RIGHT", 4, 0) end -- TODO.md "Neu-Markierungen"
+    pb:SetScript("OnClick", function(self)
+      local list, cur = GV.Profiles()
+      local opts = {}
+      for i, pr in ipairs(list) do opts[#opts + 1] = { key = i, label = pr.name } end
+      opts[#opts + 1] = { key = "new", label = "|cffd9a63a+ " .. L["New profile"] .. "|r" }
+      if cur > 0 then opts[#opts + 1] = { key = "del", label = "|cffff6040" .. L["Delete this profile"] .. "|r" } end
+      UI.OpenDropDown(self, opts, cur, function(k)
+        if k == "new" then GV.NewProfile(); f.fill(); nb:SetFocus(); nb:HighlightText()
+        elseif k == "del" then
+          UI.Confirm(string.format(L["Delete the profile \"%s\"?"], GV.ProfileName()), function()
+            local _, c = GV.Profiles(); GV.DeleteProfile(c)
+            local _, now = GV.Profiles(); if now == 0 then f:Hide() else f.fill() end -- (the last one gone: nothing left to edit)
+            if f.onChange then f.onChange() end
+          end)
+          return
+        else GV.SelectProfile(k); f.fill() end
+        if f.onChange then f.onChange() end
+      end, 200)
+    end)
+    local d = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); d:SetPoint("TOPLEFT", 18, -40); d:SetWidth(560); d:SetJustifyH("LEFT")
     d:SetText(L["Value per point of each stat for this character (hit, crit, dodge ... per 1 %). 0 or empty = the stat does not count. Used while \"Custom weights\" is picked."]
       .. " " .. L["Weapon speed: per second; a negative value = faster weapons are better."])
     f.boxes = {}
     for i, st in ipairs(WEIGHT_STATS) do
       local col, rowN = (i - 1) % 2, math.floor((i - 1) / 2)
-      local x, y = 18 + col * 270, -82 - rowN * 25
+      local x, y = 18 + col * 290, -82 - rowN * 25
       local l = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", x, y - 4); l:SetText(L[st[2]])
       local eb = FLT.SkinBlizz(CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
       eb:SetSize(60, 20); eb:SetPoint("TOPLEFT", x + 190, y); eb:SetAutoFocus(false); eb:SetMaxLetters(7)
@@ -2228,8 +2288,24 @@ function UI.ShowWeightEditor(onChange)
     f.fill = function()
       local c = GV.CustomWeights()
       for k, eb in pairs(f.boxes) do local v = c[k]; eb:SetText(v and tostring(v) or "") end
+      nb:SetText(GV.ProfileName()); nb:SetCursorPosition(0)
     end
-    local copy = UI.GoldButton(f, L["Copy from a spec"], 170, 24, nil, 12); copy:SetPoint("BOTTOMLEFT", 16, 14)
+    local copy = UI.GoldButton(f, L["Copy from a spec"], 150, 24, nil, 12); copy:SetPoint("BOTTOMLEFT", 16, 14)
+    -- Pawn scale tags in and out (user 29.11.); an import becomes a new profile with the scale's name
+    local pin = UI.GoldButton(f, L["Import from Pawn"], 140, 24, nil, 12); pin:SetPoint("LEFT", copy, "RIGHT", 8, 0)
+    pin:SetScript("OnClick", function()
+      UI.ShowTextBox(L["Import from Pawn"], L["Paste a Pawn scale (in Pawn: Export, then Ctrl+C) - it becomes a new profile with its name."], "", function(text)
+        local name, w, unknown = GV.PawnParse(text)
+        if type(w) ~= "table" then return w end
+        GV.NewProfile(name, w); f.fill()
+        if f.onChange then f.onChange() end
+        if #unknown > 0 and FLT.Msg then FLT.Msg(L["Not taken over from Pawn:"] .. " " .. table.concat(unknown, ", ")) end
+      end, L["Import"])
+    end)
+    local pout = UI.GoldButton(f, L["Export to Pawn"], 130, 24, nil, 12); pout:SetPoint("LEFT", pin, "RIGHT", 8, 0)
+    pout:SetScript("OnClick", function()
+      UI.ShowTextBox(L["Export to Pawn"], L["Copy this (Ctrl+C) and import it in Pawn."], GV.PawnExport())
+    end)
     copy:SetScript("OnClick", function(self)
       local specs = GV.Specs()
       local opts = { { key = 0, label = L["Active spec"] } }
@@ -2239,7 +2315,7 @@ function UI.ShowWeightEditor(onChange)
         if f.onChange then f.onChange() end
       end, 170)
     end)
-    local done = UI.GoldButton(f, L["Done"], 110, 24, nil, 12); done:SetPoint("BOTTOMRIGHT", -16, 14)
+    local done = UI.GoldButton(f, L["Done"], 100, 24, nil, 12); done:SetPoint("BOTTOMRIGHT", -16, 14)
     done:SetScript("OnClick", function() f:Hide() end)
     editor = f
   end

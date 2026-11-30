@@ -1225,7 +1225,7 @@ local confirmFrame
 function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
   if not confirmFrame then
     local f = CreateFrame("Frame", "OneForAllConfirm", UIParent)
-    f:SetSize(380, 130); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
+    f:SetSize(380, 130); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true); f:SetToplevel(true)
     UI.FramedPanel(f)
     for _, t in ipairs(OrnateFrame(f, f, 16, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
     f.text = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlight"); f.text:SetPoint("TOP", 0, -24); f.text:SetWidth(330); f.text:SetJustifyH("CENTER")
@@ -1254,6 +1254,8 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
     f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -8, 18); f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 8, 18)
   end
   f:SetHeight(math.max(120, (f.text:GetStringHeight() or 14) + 84))
+  -- above other windows of the same layer (6.5.0-beta18, user 29.11.: over the weights editor its boxes showed through the question)
+  if not (InCombatLockdown and InCombatLockdown()) and f.Raise then f:Raise() end
   f.yes:SetScript("OnClick", function() f:Hide(); if onYes then onYes() end end)
   local combat = InCombatLockdown and InCombatLockdown()
   if secureMacro and not combat and not f.secureYes then
@@ -1337,6 +1339,51 @@ function UI.ShowTSMSearch(text, listName)
   tsmFrame.box:SetFocus(); tsmFrame.box:HighlightText()
   return true
 end
+
+
+-- A text window to copy out of (onOK nil: read only) or to paste into (onOK(text) returns an error text or nil to close),
+-- e.g. Pawn scales in the custom weights editor (6.5.0-beta17)
+local textFrame
+function UI.ShowTextBox(title, hint, text, onOK, okLabel)
+  if not textFrame then
+    local f = CreateFrame("Frame", "OneForAllTextBox", UIParent)
+    f:SetSize(460, 270); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
+    f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    UI.FramedPanel(f)
+    for _, t in ipairs(OrnateFrame(f, f, 16, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
+    local close = UI.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
+    f.title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); f.title:SetPoint("TOP", 0, -20)
+    f.title:SetTextColor(FLT.TextC(1, 0.82, 0.20))
+    f.hint = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); f.hint:SetPoint("TOP", 0, -46); f.hint:SetWidth(410)
+    f.hint:SetJustifyH("CENTER")
+    f.box = copyBox(f, 404, 104, true); f.box.holder:SetPoint("TOPLEFT", 28, -82)
+    f.msg = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); f.msg:SetPoint("BOTTOMLEFT", 28, 50); f.msg:SetWidth(404)
+    f.msg:SetJustifyH("LEFT")
+    f.ok = GoldButton(f, L["Import"], 120, 26, nil, 13); f.ok:SetPoint("BOTTOMRIGHT", -24, 16)
+    f.cancel = GoldButton(f, L["Close"], 110, 26, nil, 13); f.cancel:SetPoint("BOTTOMLEFT", 24, 16)
+    f.cancel:SetScript("OnClick", function() f:Hide() end)
+    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllTextBox") end
+    textFrame = f
+  end
+  local f = textFrame
+  f.title:SetText(title or ""); f.hint:SetText(hint or ""); f.msg:SetText("")
+  if onOK then
+    -- typing allowed (copyBox puts its text back on every change)
+    f.box:SetScript("OnTextChanged", nil); f.box.value = nil; f.box:SetText(text or "")
+    f.ok:SetLabel(okLabel or L["Import"]); f.ok:Show()
+    f.ok:SetScript("OnClick", function()
+      local err = onOK(f.box:GetText() or "")
+      if err then f.msg:SetText("|cffff6040" .. err .. "|r") else f:Hide() end
+    end)
+  else
+    f.box:SetScript("OnTextChanged", function(b, user) if user then b:SetText(b.value or ""); b:HighlightText() end end)
+    f.box:SetValue(text or ""); f.ok:Hide()
+  end
+  f:Show(); f:Raise(); f.box:SetFocus(); if not onOK then f.box:HighlightText() end
+  return f
+end
+
 -- Shared drop-down list (one at a time); a click outside closes it.
 -- options = { {key=, label=[, checked=][, remove=][, header=]}, ... }; the current one (or every o.checked) gets a check mark.
 -- width: list width (default: the owner's width).

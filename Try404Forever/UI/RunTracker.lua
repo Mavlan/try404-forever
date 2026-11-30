@@ -355,6 +355,10 @@ local function seeUnit(unit)
   if not c or (uid and RT.uid and uid ~= RT.uid) then return end
   local okD, dead = pcall(UnitIsDead, unit)
   if okD and plain(dead) == true then kill(nil, npc, true)
+  elseif okD and plain(dead) == false and visit and c.kills and c.kills[b.name] and not visitKills[b.name] and RT.active then
+    -- a boss killed on an earlier visit stands alive again: a new copy (6.4.1, Discord sleaker 27.11.: UBRS reset by the group,
+    -- the old run went on with its time and Drakkisath dead - the reset message only reaches the one who resets)
+    splitRun(c, RT.active)
   elseif b.rare and not RT.Killed(c, b) then
     c.rareSeen = c.rareSeen or {}
     if not c.rareSeen[b.name] then c.rareSeen[b.name] = true; if RT.Paint then RT.Paint() end end
@@ -455,8 +459,10 @@ end
 RT._kill = kill -- tests
 
 local deathPat, xpPat, lootPat, lootPat2
+-- a game format text -> a Lua pattern; FLT.FormatToPattern (QoL.lua) also reads positional "%1$s" / "%2$d" (6.4.1)
 local function pattern(fmt)
   if type(fmt) ~= "string" then return nil end
+  if FLT.FormatToPattern then return FLT.FormatToPattern(fmt) end
   local p = fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
   p = p:gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
   return "^" .. p .. "$"
@@ -942,14 +948,13 @@ local function showLoot(btn)
       ib.icon:SetTexture((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local up = false
       if GV and GV.Change then local ok, kind = pcall(GV.Change, id); up = ok and (kind == "up" or kind == "new") end
-      if up then
-        ups = ups + 1; ib.edge:SetColor(0.25, 1, 0.25, 1) -- an upgrade for you: a green frame
-      else
-        local q = it.quality or it[4]
-        q = type(q) == "number" and q or 1
-        local r, g, bl = qualityColor(q)
-        ib.edge:SetColor(r, g, bl, 0.9)
-      end
+      if up then ups = ups + 1 end
+      -- the frame in the item's quality colour, also on upgrades (6.5.0-beta8, user 29.11.: "items haben im tracker gruenen rahmen
+      -- obwohl die blau sein sollten" - an upgrade had a green frame; the green arrow below marks it)
+      local q = (C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)) or it.quality or it[4]
+      q = type(q) == "number" and q or 1
+      local r, g, bl = qualityColor(q)
+      ib.edge:SetColor(r, g, bl, 0.9)
       -- and the green arrow of our other item lists (user 25.11. 17:15: "bei den upgrades der bosse sind keine pfeile")
       if FLT.GearMarks and FLT.GearMarks.IconArrow then FLT.GearMarks.IconArrow(ib.icon, id) end
       ib:Show()

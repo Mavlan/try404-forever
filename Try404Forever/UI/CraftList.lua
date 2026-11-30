@@ -1,5 +1,12 @@
 local _, FLT = ...
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
+-- a vendor sells it in any amount (6.5.0-beta20, user 29.11. with Kenzi's screenshot: Bruiseweed was "Vendor" in To get and left out of
+-- the Auctionator list - vendors only have a few in stock, it is an auction house item; SU.VendorLimited = data + what was seen)
+local function fromVendor(id)
+  if not (FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[id]) then return false end
+  local SU = FLT.SkillUp
+  return not (SU and SU.VendorLimited and SU.VendorLimited(id))
+end
 
 -- Crafting List (5.7.3, user 24.10.): plan what to craft. Recipes go on one list for the whole account ("+ List" in
 -- the Professions recipe view); a window of its own shows the materials against what you have in your bags, your bank
@@ -376,7 +383,8 @@ local function rowTooltip(self)
     if r.maker then
       GameTooltip:AddLine(r.who and string.format(L["Can be crafted by %s (%s)"], r.who, L[r.maker.prof]) or string.format(L["Crafted with %s - none of your characters knows the recipe"], L[r.maker.prof]), 0.6, 0.85, 1, true)
     end
-    if FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[r.id] then GameTooltip:AddLine(L["Sold by vendors"], 0.45, 1, 0.45) end
+    if fromVendor(r.id) then GameTooltip:AddLine(L["Sold by vendors"], 0.45, 1, 0.45)
+    elseif FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[r.id] then GameTooltip:AddLine(L["Vendors have only a few in stock - better at the auction house"], 0.8, 0.8, 0.8, true) end
   end
   GameTooltip:Show()
 end
@@ -569,7 +577,7 @@ refresh = function()
     local m = CL.MerchantSells and CL.MerchantSells(id)
     if m then
       b.buyBtn.id = id; b.buyBtn.cost = CL.MerchantCost(m, shop[id]); b.buyBtn:Enable(); b.buyBtn:Show()
-    elseif FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[id] then
+    elseif fromVendor(id) then
       local vs = FLT.VENDOR_REAGENTS[id]
       local anchor = b.c3
       if type(vs) == "table" and #vs > 0 then b.mapBtn.id = id; b.mapBtn:Show(); anchor = b.mapBtn end
@@ -605,7 +613,7 @@ local function sendToAuctionator()
   local items = {}
   compute()
   for id, n in pairs(shop) do
-    if n > 0 and not (FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[id]) then items[#items + 1] = { id = id, n = n } end
+    if n > 0 and not fromVendor(id) then items[#items + 1] = { id = id, n = n } end
   end
   table.sort(items, function(a, b) return a.id < b.id end)
   local function msg(ok, missing, kind)
@@ -1089,6 +1097,7 @@ function CL.BuyFromMerchant(id, need) -- need: how many (Skill-Up guide); else w
   local buy = BuyMerchantItem or (type(C_MerchantFrame) == "table" and C_MerchantFrame.BuyItem) or nil
   if not (m and need and need > 0 and buy) then return end
   local n = buys(m, need)
+  if FLT.QoL and FLT.QoL.BuyItems then FLT.QoL.BuyItems(m.i, id, math.min(need, n * m.per), m.per); return end -- (the client's unit, 6.5.0-beta13)
   if m.per > 1 then
     for _ = 1, n do buy(m.i, 1) end -- packs: one pack per call
   else

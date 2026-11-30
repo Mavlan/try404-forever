@@ -187,8 +187,21 @@ function SU.HasRep(item)
   return type(standing) == "number" and standing - 1 >= need[2] or false
 end
 -- how to get a recipe: cost (copper, 0 = free), kind ("known", "trainer", "vendor", "ah", "bag") or nil = not plannable
+-- recipes the player left out (6.5.0, Discord kovalsky. / reportt: "no way to tell the planner 'not this one'"): right-click a
+-- step on the Skill-Up Helper page; OneForAllDB.skillUp.skip[prof][spell] = true (all characters)
+function SU.Skipped(prof)
+  if type(OneForAllDB) ~= "table" then return {} end
+  local d = OneForAllDB.skillUp or {}; OneForAllDB.skillUp = d
+  d.skip = d.skip or {}
+  d.skip[prof] = d.skip[prof] or {}
+  return d.skip[prof]
+end
+function SU.SetSkipped(prof, spell, on) SU.Skipped(prof)[spell] = on and true or nil end
+function SU.SkippedCount(prof) local n = 0; for _ in pairs(SU.Skipped(prof)) do n = n + 1 end; return n end
+function SU.ClearSkipped(prof) if type(OneForAllDB) == "table" and OneForAllDB.skillUp and OneForAllDB.skillUp.skip then OneForAllDB.skillUp.skip[prof] = nil end end
 function SU.Acquire(prof, r, p, opts, fac)
   if r.side and fac and r.side ~= fac then return nil end
+  if SU.Skipped(prof)[r.s] then return nil end
   if FLT.CRAFT_COOLDOWN and FLT.CRAFT_COOLDOWN[r.s] then return nil end -- Mooncloth & co.: days between crafts
   if (p.known and p.known[r.s]) or r.start then return 0, "known" end
   if r.ri and not SU.HasRep(r.ri) then return nil end
@@ -926,13 +939,21 @@ local function wantedItems()
   return wanted
 end
 function SU.ReadMerchant()
-  if not (GetMerchantNumItems and GetMerchantItemInfo and type(OneForAllDB) == "table") then return end
+  -- (6.5.0-beta7: through QoL.MerchantInfo - the modern client has no GetMerchantItemInfo, so prices were never read here)
+  local Q = FLT.QoL
+  if type(OneForAllDB) ~= "table" then return end
+  if not (Q and Q.MerchantInfo) then -- (QoL.lua not loaded: the old calls)
+    if not (GetMerchantNumItems and GetMerchantItemInfo) then return end
+    Q = { MerchantNum = function() return GetMerchantNumItems() or 0 end,
+      MerchantItemID = function(i) local id = GetMerchantItemID and GetMerchantItemID(i)
+        if not id and GetMerchantItemLink then local l = GetMerchantItemLink(i); id = l and tonumber(l:match("item:(%d+)")) end; return id end,
+      MerchantInfo = function(i) local n, _, p, q, a, pu, _, e = GetMerchantItemInfo(i); return n, p, q, a, pu, e end }
+  end
   local w = wantedItems()
-  for i = 1, GetMerchantNumItems() or 0 do
-    local id = GetMerchantItemID and GetMerchantItemID(i)
-    if not id and GetMerchantItemLink then local l = GetMerchantItemLink(i); id = l and tonumber(l:match("item:(%d+)")) end
+  for i = 1, Q.MerchantNum() do
+    local id = Q.MerchantItemID(i)
     if id and w[id] then
-      local _, _, price, qty, avail, _, _, extended = GetMerchantItemInfo(i)
+      local _, price, qty, avail, _, extended = Q.MerchantInfo(i)
       if type(avail) == "number" then -- -1 = no limit, else the stock left
         OneForAllDB.merchantLimited = OneForAllDB.merchantLimited or {}
         local ml = OneForAllDB.merchantLimited
@@ -972,3 +993,30 @@ ev:SetScript("OnEvent", function(_, event)
   end
 end)
 SU._reset = function() wanted = nil end -- tests
+
+-- Learn levels that are only estimates (rw, from web lists) yield to the trainer's own requirement in Data/ProfessionFees.lua
+-- (6.4.1, Discord megabbyte: Leatherworking 175 planned "Thick Leather" from a trainer, who teaches it only from 200 - the web
+-- list had it 25 points too low, like about 200 other recipes). Colours that would then start below the requirement move up
+-- with it. A requirement read at a trainer in the game (TrainerSpells) still replaces both. Runs once at load (a short loop).
+function SU.TrainerReqs()
+  for prof, list in pairs(FLT.PROFESSION_RECIPES or {}) do
+    local f = FLT.PROFESSION_FEES and FLT.PROFESSION_FEES[prof]
+    local fees = f and f.fees
+    if fees then
+      for _, r in ipairs(list) do
+        local fe = r.rw and fees[r.s]
+        local need = fe and tonumber(fe[2])
+        if need and need > (r.req or 0) then
+          local up = need - (r.req or need)
+          if (r.y or need) < need and up > 0 then
+            r.y = (r.y or need) + up
+            if r.g then r.g = r.g + up end
+            if r.gr then r.gr = r.gr + up end
+          end
+          r.req = need
+        end
+      end
+    end
+  end
+end
+SU.TrainerReqs()
