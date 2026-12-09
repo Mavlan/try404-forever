@@ -37,7 +37,9 @@ local function createSettingsPanel(parent)
 
   -- A section in column col (1 = left, 2 = right). Returns an object with
   -- :check(label, hint, get, set[, x, compact]), :button(...), :text(...), :finish().
+  UI.settingsSections = {} -- the sections' names, for the addon's search (UI/Search.lua)
   local function section(col, label, icon)
+    UI.settingsSections[#UI.settingsSections + 1] = label
     local box = CreateFrame("Frame", nil, page)
     box:SetPoint("TOPLEFT", COL_X[col], colY[col]); box:SetWidth(COL_W)
     UI.FramedPanel(box)
@@ -195,6 +197,13 @@ local function createSettingsPanel(parent)
   end
   dun:finish()
 
+  -- 6.11.0-beta39 (user 07.12.2026: "in den settings unten links einen Haken fuer 'seasonal Banner', standardmaessig an")
+  local look = section(1, L["Banner"], "Interface\\Icons\\INV_Holiday_Christmas_Present_01")
+  look:check(L["Seasonal banner"], L["Shows a banner for the season at the top of the window (winter: 1 December to 6 January). Off: always the regular banner."],
+    function() return db().seasonalBanner == true end,
+    function(v) db().seasonalBanner = v; if UI.RefreshBanner then UI.RefreshBanner() end end); look:nextRow()
+  look:finish()
+
   -- RIGHT COLUMN ---------------------------------------------------------------
   local gen = section(2, L["General"], "Interface\\Icons\\INV_Misc_Gear_01")
   gen:check(L["Tell me about new versions"], L["Prints a short note in the chat when another OneForAll user (guild, group or recipe sharing) runs a newer version."],
@@ -243,7 +252,12 @@ local function createSettingsPanel(parent)
   end)
   rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- next to it by the real width (GoldButton grows with its text: German ran into it, user 07.11.)
-  win:button(L["Noteworthy changes"], 160, function() if FLT.ShowNews then FLT.ShowNews() end end, (rb:GetWidth() or 180) + 12)
+  local nb = win:button(L["Noteworthy changes"], 160, function() if FLT.ShowNews then FLT.ShowNews() end end, (rb:GetWidth() or 180) + 12)
+  -- 6.12.0-beta1 (user 08.12.2026: "kann man die noteworthy changes abschalten? ... einen schalter dafuer neben dem button"): off =
+  -- the window no longer opens by itself after an update; the button and /ofa news still show it. On by default.
+  win:check(L["Show after updates"], L["Opens the Noteworthy changes once by itself when a new version brings news. Off: only this button and /ofa news open them."],
+    function() return db().newsPopup ~= false end,
+    function(v) db().newsPopup = v end, (rb:GetWidth() or 180) + (nb:GetWidth() or 160) + 22, true)
   win:nextRow()
   -- the welcome setup again (5.7.3, user 27.10.)
   local sb = win:button(L["Welcome setup"], 180, function() if FLT.ShowWelcome then FLT.ShowWelcome() end end)

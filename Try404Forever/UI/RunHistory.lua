@@ -157,14 +157,15 @@ function UI.CreateRunHistory(parent)
     CARD_W = math.floor((w - 16) / 2)
     local best, avg, n = RT.Stats(c.key)
     local dur = RT.Duration(c)
+    local money = FLT.QoL and FLT.QoL.Money or tostring
+    local lootValue = RT.LootValue and RT.LootValue(c) or 0
     local items = {
       { L["Time"], RT.Clock(dur), best and string.format(L["Best %s"], RT.Clock(best)) or "" },
       { L["Deaths"], tostring(c.deaths or 0), "" },
       { L["Mobs killed"], tostring(c.trash or 0), "" },
       { L["XP from mobs"], tostring(c.xp or 0), "" },
-      { L["Gold earned"], FLT.QoL and FLT.QoL.Money and FLT.QoL.Money(c.gold or 0) or tostring(c.gold or 0),
-        -- the loot's value when the tracker adds it (6.2.17-beta4)
-        (RT.LootValue and RT.LootValue(c) or 0) > 0 and string.format(L["Loot value %s"], FLT.QoL and FLT.QoL.Money and FLT.QoL.Money(RT.LootValue(c)) or tostring(RT.LootValue(c))) or "" },
+      { L["Gold earned"], money(c.gold or 0), "" },
+      { L["Loot value"], money(lootValue), "" },
       { L["Runs of this dungeon"], tostring(n), avg and string.format(L["Average %s"], RT.Clock(avg)) or "" },
     }
     local y = -56

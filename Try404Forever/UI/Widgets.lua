@@ -292,10 +292,13 @@ function UI.UnmarkBG(obj)
   end
   return obj
 end
-function UI.SetBackgroundAlpha(a)
+-- force (6.8.0-beta17, Discord kshb 28.11.: "it resets all the time ... if I click back into the settings, it snaps into my
+-- preferred settings"): set every background again although the value did not change - the window does it when it opens, so a
+-- background that code made solid in between gets its opacity back
+function UI.SetBackgroundAlpha(a, force)
   a = math.max(0.05, math.min(1, tonumber(a) or 1))
   if a > 0.985 then a = 1 end
-  if math.abs(a - bgAlpha) < 0.001 then return end
+  if not force and math.abs(a - bgAlpha) < 0.001 then return end
   bgAlpha = a
   for t in pairs(BG) do applyBG(t) end
 end
@@ -613,16 +616,23 @@ end
 -- A row of GoldButtons one after the other (6.2.14, Discord miti86 21.11.: French tab texts ran into each other - a GoldButton
 -- grows with its text). A row wider than its parent gets a smaller text (sizes, e.g. { 12, 11, 10 }; the first one is the
 -- buttons' own). widths = the buttons' normal widths; x, y = the first button's TOPLEFT. No size yet: once more on the first show.
-function UI.ButtonRow(parent, buttons, widths, gap, x, y, sizes)
+-- endInset (optional): the buttons share the spare room, so the row ends that far in from the parent's right edge - also when
+-- the parent is resized.
+function UI.ButtonRow(parent, buttons, widths, gap, x, y, sizes, endInset)
   local function layout()
     local avail = (parent:GetWidth() or 0) - x - 8
+    local total
     for si, size in ipairs(sizes) do
-      local total = 0
+      total = 0
       for i, b in ipairs(buttons) do
         if si > 1 then local font, _, flags = b._label:GetFont(); if font then b._label:SetFont(font, size, flags) end end
         b:SetWidth(widths[i]); b:SetLabel(b._label:GetText()); total = total + b:GetWidth() + gap
       end
       if avail <= 0 or total - gap <= avail then break end
+    end
+    if endInset and avail > 0 and total then
+      local extra = ((parent:GetWidth() or 0) - x - endInset - (total - gap)) / #buttons
+      if extra > 0 then for _, b in ipairs(buttons) do b:SetWidth(b:GetWidth() + extra) end end
     end
     for i, b in ipairs(buttons) do
       b:ClearAllPoints()
@@ -633,6 +643,7 @@ function UI.ButtonRow(parent, buttons, widths, gap, x, y, sizes)
   if not layout() and parent.HookScript then
     local done; parent:HookScript("OnShow", function() if not done then done = layout() end end)
   end
+  if endInset and parent.HookScript then parent:HookScript("OnSizeChanged", layout) end
 end
 
 -- A secure button inside an addon window makes the whole window protected: in combat it then cannot be closed
@@ -700,6 +711,29 @@ end
 UI.Nine = Nine
 UI.Plate = Plate
 
+-- the list <-> tiles button (6.13.0-beta17: from the dungeon list, now also in the dungeon tracker's head). b.paint(tilesOn) shows
+-- the view a click switches to: three lines (to the list) while the tiles are on, four squares (to the tiles) otherwise.
+function UI.ViewToggle(parent, w, h)
+  local b = GoldButton(parent, "", w, h, nil, 10)
+  -- (the symbol is 10 x 10 since beta18, user 09.12.2026: "schaut etwas gequetscht aus. das gelbe innen bisschen kleiner")
+  local ox, oy = math.floor((w - 10) / 2 + 0.5), math.floor((h - 10) / 2 + 0.5)
+  local bars, cells = {}, {}
+  for k = 1, 3 do
+    local dot = b:CreateTexture(nil, "OVERLAY"); dot:SetSize(2, 2); dot:SetPoint("TOPLEFT", ox, -oy - (k - 1) * 4); dot:SetColorTexture(1, 0.82, 0.3, 1)
+    local bar = b:CreateTexture(nil, "OVERLAY"); bar:SetSize(7, 2); bar:SetPoint("TOPLEFT", ox + 3, -oy - (k - 1) * 4); bar:SetColorTexture(1, 0.82, 0.3, 1)
+    bars[#bars + 1] = dot; bars[#bars + 1] = bar
+  end
+  for k = 0, 3 do
+    local c = b:CreateTexture(nil, "OVERLAY"); c:SetSize(4, 4); c:SetPoint("TOPLEFT", ox + (k % 2) * 6, -oy - math.floor(k / 2) * 6); c:SetColorTexture(1, 0.82, 0.3, 1)
+    cells[#cells + 1] = c
+  end
+  function b.paint(tilesOn)
+    for _, tx in ipairs(bars) do tx:SetShown(tilesOn and true or false) end
+    for _, tx in ipairs(cells) do tx:SetShown(not tilesOn) end
+  end
+  return b
+end
+
 -- Shared page layout --------------------------------------------------------
 -- Panels sit PANEL_INSET px inside the window on both sides; page content is
 -- CONTENT_W wide starting at x=8, so the margin to the gold frame is the same
@@ -742,6 +776,17 @@ function UI.AutoHideScrollBar(sf)
   sf:HookScript("OnSizeChanged", upd)
   sf:HookScript("OnShow", upd)
   upd()
+end
+
+-- 6.7.0-beta3 (user 01.12.: "wieviel die scrollbar nach unten geht mit einer rollmaus drehung ... das ist zu viel"): a fixed
+-- step per wheel turn instead of the template's half a page
+function UI.WheelStep(sf, step)
+  if not (sf and sf.SetScript and sf.EnableMouseWheel) then return end
+  sf:EnableMouseWheel(true)
+  sf:SetScript("OnMouseWheel", function(self, delta)
+    local range = self:GetVerticalScrollRange() or 0
+    self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * step)))
+  end)
 end
 
 -- upper() that also handles UTF-8 umlauts and accents (à..þ -> À..Þ, not ÷; ß stays)
@@ -960,8 +1005,13 @@ function UI.SideNav(panel, top, emblem, title)
   return nav, y
 end
 -- an entry at y (top), returns it and the y of the next one
+-- (every entry is kept in UI.navEntries: the addon's search lists the pages of the tabs' side lists, UI/Search.lua, 6.13.0-beta13.
+-- An entry that is an action, not a page, sets b._noSearch.)
+UI.navEntries = {}
 function UI.NavEntry(nav, y, label, icon, h)
   local b = UI.NavButton(nav, label, UI.NAV.entryW, h or UI.NAV.entryH, icon); b:SetPoint("TOPLEFT", UI.NAV.entryX, y)
+  b._searchLabel = label
+  UI.navEntries[#UI.navEntries + 1] = b
   return b, y - (h or UI.NAV.entryH) - (UI.NAV.step - UI.NAV.entryH)
 end
 -- a separator under the entry above y (y = the next entry's top as NavEntry returned it); returns the new y
@@ -1073,6 +1123,57 @@ function UI.NavButton(parent, text, w, h, icon)
     label:SetTextColor(unpack(on and NAV_TEXT_ON or NAV_TEXT))
   end
   return b
+end
+
+-- One row with the five primary attributes, name over value, for the Gear Planner: under the character panel, as wide as it.
+-- The values are the played character's (UnitStat's effective value), green while raised above the base and red while lowered,
+-- as in the game's character window; the tooltips are the game's own. Returns the row (hidden); the caller shows and places it.
+function UI.StatsRow(parent, panel)
+  if not UnitStat then return end
+  local row = CreateFrame("Frame", nil, parent); row:SetHeight(40); row:Hide()
+  row:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -6); row:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, -6)
+  Card(row, row, 4, {0.28, 0.25, 0.20, 0.90}, {0.05, 0.05, 0.06, 0.95}, "BACKGROUND", 0)
+  local cell = ((panel:GetWidth() or 350) - 10) / 5
+  local values = {}
+  for i = 1, 5 do
+    local statName = _G["SPELL_STAT" .. i .. "_NAME"] or ("Stat " .. i)
+    local name = FLT.NewFS(row, nil, "OVERLAY", "GameFontNormalSmall")
+    name:SetPoint("TOP", row, "TOP", (i - 3) * cell, -7); name:SetText(statName); name:SetTextColor(FLT.TextC(1, 0.82, 0.20))
+    values[i] = FLT.NewFS(row, nil, "OVERLAY", "GameFontHighlight"); values[i]:SetPoint("TOP", name, "BOTTOM", 0, -2)
+    local hover = CreateFrame("Frame", nil, row); hover:SetPoint("TOP", name, "TOP", 0, 4); hover:SetSize(cell, 34); hover:EnableMouse(true)
+    hover:SetScript("OnEnter", function(self)
+      -- the game's functions compare the values, which fails while unit stats are secret: then the attribute's name only
+      local ok = PaperDollFrame_SetStatTooltip and PaperDollFrame_SetStatTooltip2 and PaperDollStatTooltip and pcall(function()
+        local base, effective, raised, lowered = UnitStat("player", i)
+        PaperDollFrame_SetStatTooltip(self, statName, base, BreakUpLargeNumbers and BreakUpLargeNumbers(effective) or effective, raised, lowered)
+        PaperDollFrame_SetStatTooltip2(self, statName, i, effective, "player")
+        PaperDollStatTooltip(self)
+      end)
+      if not ok then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(statName, 1, 1, 1); GameTooltip:Show() end
+    end)
+    hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  local function update()
+    for i = 1, 5 do
+      local base, effective, raised, lowered = UnitStat("player", i)
+      -- secret while unit stats are restricted: such a value may be shown but not compared - white, as it is
+      if issecretvalue and (issecretvalue(effective) or issecretvalue(raised) or issecretvalue(lowered)) then
+        pcall(values[i].SetText, values[i], effective); values[i]:SetTextColor(1, 1, 1)
+      else
+        values[i]:SetText(effective or base or "")
+        if (raised or 0) > 0 and (raised or 0) + (lowered or 0) > 0 then values[i]:SetTextColor(0.1, 1, 0.1)
+        elseif (lowered or 0) < 0 then values[i]:SetTextColor(1, 0.1, 0.1)
+        else values[i]:SetTextColor(1, 1, 1) end
+      end
+    end
+  end
+  -- (events only while the row is shown - keep it lean)
+  row:SetScript("OnEvent", function(self, event, unit) if event ~= "UNIT_STATS" or unit == "player" then update() end end)
+  row:SetScript("OnShow", function(self)
+    self:RegisterEvent("UNIT_STATS"); self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED"); self:RegisterEvent("PLAYER_LEVEL_UP"); update()
+  end)
+  row:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+  return row
 end
 
 -- Rounded card for a row/tile with a gold hover ring; returns the card.
@@ -1449,6 +1550,7 @@ local function cascadeMenu(level)
   if m then return m end
   m = CreateFrame("Frame", nil, UIParent); m:SetFrameStrata("FULLSCREEN_DIALOG"); m:SetFrameLevel(20 + level * 5)
   m:EnableMouse(true); m:Hide(); UI.FramedPanel(m); m.rows = {}; m.level = level
+  if m.SetClampedToScreen then m:SetClampedToScreen(true) end -- (opened from the info bar at the screen's edge, 6.9.0-beta10)
   cascade.menus[level] = m
   return m
 end

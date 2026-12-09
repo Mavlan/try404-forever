@@ -1,11 +1,11 @@
 local ADDON, FLT = ...
 
--- Hyjal Summit: announced Forever raid; boss names from the wowtbc.gg Forever
--- loot tables, story from Blizzard (BlizzCon 2026). Loot and quests are not known yet.
+-- Forever raid overview: https://worldofwarcraft.blizzard.com/en-us/news/24303009
+-- Encounter names retained from the existing Forever roster. No boss loot assigned.
 FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
     level = "60",
     location = "Mount Hyjal",
-    description = "New Forever raid for 20 players, opening on 9 December 2026: snowy peaks, ancient elven ruins and ghosts of the Third War. Something drains the power of the land around the summit. Loot and quests are not known yet.",
+    description = "Hyjal Summit is a level 60 raid for 20 players with 13 bosses. An ancient guardian opens the raid, then several routes lead through ruins above and below ground toward the final encounters. Individual boss drops are not yet verified.",
     icon = "Interface\\Icons\\INV_Misc_Herb_Mountainsilversage",
     quests = {},
     bosses = {

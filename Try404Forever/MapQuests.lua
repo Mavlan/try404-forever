@@ -368,6 +368,7 @@ local function acquire(parent)
 end
 -- hover watcher: while pins are shown, a small frame on the open map looks every 0.1 s which pin (or route spot) is under
 -- the cursor and shows its tooltip. It is a child of the map, so it never runs while the map is closed.
+local cleanupPanel
 local watch, hovered, hoveredHit, wt = nil, nil, false, 0
 local function unhover()
   if hovered then if hoveredHit then hitLeave(hovered) else onLeave() end end
@@ -377,6 +378,7 @@ local function watchTick(_, el)
   wt = wt + el
   if wt < 0.1 then return end
   wt = 0
+  if cleanupPanel and cleanupPanel:IsShown() and cleanupPanel:IsMouseOver() then unhover(); return end
   local p, hit
   for i = 1, used do if pool[i]:IsMouseOver() then p = pool[i]; break end end
   if not p then for i = 1, nHits do if hits[i]:IsMouseOver() then p, hit = hits[i], true; break end end end
@@ -432,12 +434,228 @@ local function continentZones(mapID)
   return c
 end
 
+-- Max-level cleanup uses the same eligibility rules and pins as the world map.
+local cleanupButton, cleanupScroll, cleanupContent, cleanupEmpty
+local cleanupRows = {}
+local detailScroll, detailText, detailTitle
+local objectiveData
+local cleanupOpen, cleanupTurnin = false, false
+local cleanupMap, selectedSpot
+local cleanupMoved = false
+
+local function updateCleanupHighlight()
+  for i = 1, used do
+    local pin = pool[i]
+    local highlighted = cleanupOpen and pin.spot == selectedSpot
+    pin:SetSize(highlighted and SIZE * 1.5 or SIZE, highlighted and SIZE * 1.5 or SIZE)
+    pin:SetFrameLevel(pin.cleanupLevel + (highlighted and 5 or 0))
+  end
+end
+
+local function showCleanupDetail(questID, name)
+  local hasQuest = questID ~= nil
+  cleanupPanel:SetHeight(hasQuest and 449 or 337)
+  detailTitle:SetShown(hasQuest)
+  detailScroll:SetShown(hasQuest)
+  if not hasQuest then return end
+
+  local lines = {}
+  if inLog[questID] and C_QuestLog and C_QuestLog.GetQuestObjectives then
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+      local value = objective.text
+      if type(value) == "string" and not (FLT.IsSecret and FLT.IsSecret(value)) and value ~= "" then
+        lines[#lines + 1] = value
+      end
+    end
+  end
+  objectiveData = objectiveData or (FLT.LoadCleanupObjectives and FLT.LoadCleanupObjectives()) or {}
+  local description = #lines > 0 and table.concat(lines, "\n") or objectiveData[questID]
+  detailTitle:SetText(name)
+  detailText:SetText(description or L["No objective text available for this quest."])
+  detailScroll:GetScrollChild():SetHeight(math.max(1, detailText:GetStringHeight() + 4))
+  detailScroll:SetVerticalScroll(0)
+end
+
+local function cleanupRow(index, label, location, questID, name)
+  local row = cleanupRows[index]
+  if not row then
+    row = CreateFrame("Button", nil, cleanupContent)
+    row:SetPoint("TOPLEFT", 0, -(index - 1) * 23)
+    row:SetSize(244, 23)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.label:SetPoint("LEFT", 5, 0)
+    row.label:SetWidth(233)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(false)
+    row:SetScript("OnClick", function(self)
+      selectedSpot = self.location
+      updateCleanupHighlight()
+      showCleanupDetail(self.questID, self.questName)
+    end)
+    cleanupRows[index] = row
+  end
+  row.location, row.questID, row.questName = location, questID, name
+  row.label:SetText(label)
+  row:Show()
+end
+
+local function renderCleanup()
+  if not cleanupOpen then return end
+  local count = 0
+  for _, location in ipairs(spotList) do
+    local quests = cleanupTurnin and location.turnin or location.avail
+    if #quests > 0 then
+      local name = FLT.Name and FLT.Name(location.name) or location.name
+      count = count + 1
+      cleanupRow(count, string.format("|cffffd36a%s|r  %.1f, %.1f", name, location.x, location.y), location)
+      for _, quest in ipairs(quests) do
+        local name = cleanupTurnin and (titles[quest] or title({ id = quest })) or title(quest)
+        count = count + 1
+        cleanupRow(count, "   " .. name, location, cleanupTurnin and quest or quest.id, name)
+      end
+    end
+  end
+  for i = count + 1, #cleanupRows do cleanupRows[i]:Hide(); cleanupRows[i].location = nil end
+  cleanupContent:SetHeight(math.max(1, count * 23))
+  cleanupEmpty:SetShown(count == 0)
+  updateCleanupHighlight()
+end
+
+local function cleanupControl(parent, label, width, x, y, action, anchor)
+  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  b:SetSize(width, 24)
+  b:SetPoint(anchor or "TOPRIGHT", x, y)
+  b:SetText(label)
+  b:SetScript("OnClick", action)
+  return b
+end
+
+local function placeCleanup()
+  if cleanupMoved then return end
+  local map = WorldMapFrame
+  local left, right = map:GetLeft(), map:GetRight()
+  local scale = map:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local margin = 12
+  local needed = cleanupPanel:GetWidth() + margin
+  cleanupPanel:ClearAllPoints()
+  if right and UIParent:GetWidth() - right * scale >= needed then
+    cleanupPanel:SetPoint("TOPLEFT", map, "TOPRIGHT", margin, -10)
+  elseif left and left * scale >= needed then
+    cleanupPanel:SetPoint("TOPRIGHT", map, "TOPLEFT", -margin, -10)
+  else
+    cleanupPanel:SetPoint("RIGHT", UIParent, "RIGHT", -margin, 0)
+  end
+end
+
+local function closeCleanup()
+  cleanupOpen, selectedSpot = false, nil
+  if detailScroll then showCleanupDetail() end
+  MQ.Refresh()
+end
+
+local function updateCleanup(mapID)
+  local eligible = (UnitLevel and UnitLevel("player") or 0) >= 60 and mapID and FLT.QUEST_PINS and FLT.QUEST_PINS[mapID]
+  local canvas = WorldMapFrame.ScrollContainer
+  if eligible and canvas and not cleanupButton then
+    cleanupButton = cleanupControl(WorldMapFrame, L["Max-level quest cleanup"], 148, 63, -2, function()
+      if cleanupOpen then closeCleanup(); return end
+      cleanupOpen = true
+      if cleanupPanel then placeCleanup() end
+      MQ.Refresh()
+    end, "TOPLEFT")
+    cleanupButton:SetFrameStrata("HIGH")
+    cleanupPanel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    cleanupPanel:SetSize(290, 337)
+    cleanupPanel:SetFrameStrata("DIALOG")
+    cleanupPanel:EnableMouse(true)
+    cleanupPanel:SetMovable(true)
+    cleanupPanel:SetClampedToScreen(true)
+    cleanupPanel:RegisterForDrag("LeftButton")
+    cleanupPanel:SetScript("OnDragStart", cleanupPanel.StartMoving)
+    cleanupPanel:SetScript("OnDragStop", function(self)
+      self:StopMovingOrSizing()
+      self:SetUserPlaced(false)
+      cleanupMoved = true
+    end)
+    cleanupPanel:SetScript("OnHide", cleanupPanel.StopMovingOrSizing)
+    cleanupPanel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    cleanupPanel:SetBackdropColor(0.06, 0.05, 0.035, 0.97)
+    cleanupPanel:SetBackdropBorderColor(0.57, 0.42, 0.19, 1)
+    local UI = FLT.UI
+    if UI and UI.FramedPanel then UI.FramedPanel(cleanupPanel) end
+    local heading = cleanupPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", 14, -12)
+    heading:SetText(L["Max-level quest cleanup"])
+    local close
+    if UI and UI.CloseButton then
+      close = UI.CloseButton(cleanupPanel, closeCleanup)
+    else
+      close = CreateFrame("Button", nil, cleanupPanel, "UIPanelCloseButton")
+      close:SetScript("OnClick", closeCleanup)
+    end
+    close:SetPoint("TOPRIGHT", -4, -3)
+    placeCleanup()
+
+    local accept, turnin
+    local function filter(value)
+      cleanupTurnin, selectedSpot = value, nil
+      accept:SetEnabled(value)
+      turnin:SetEnabled(not value)
+      cleanupScroll:SetVerticalScroll(0)
+      showCleanupDetail()
+      renderCleanup()
+    end
+    accept = cleanupControl(cleanupPanel, L["Available quests"], 123, -153, -39, function() filter(false) end)
+    turnin = cleanupControl(cleanupPanel, L["Ready to turn in"], 123, -15, -39, function() filter(true) end)
+    accept:Disable()
+    cleanupScroll = CreateFrame("ScrollFrame", nil, cleanupPanel, "UIPanelScrollFrameTemplate")
+    cleanupScroll:SetPoint("TOPLEFT", 10, -71)
+    cleanupScroll:SetPoint("RIGHT", -33, 0)
+    cleanupScroll:SetHeight(256)
+    cleanupContent = CreateFrame("Frame", nil, cleanupScroll)
+    cleanupContent:SetSize(245, 1)
+    cleanupScroll:SetScrollChild(cleanupContent)
+    cleanupEmpty = cleanupPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cleanupEmpty:SetPoint("TOPLEFT", 15, -79)
+    cleanupEmpty:SetText(L["No matching quests in this zone."])
+
+    detailTitle = cleanupPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    detailTitle:SetPoint("TOPLEFT", 15, -338)
+    detailTitle:SetWidth(245)
+    detailTitle:SetJustifyH("LEFT")
+    detailTitle:SetWordWrap(false)
+    detailScroll = CreateFrame("ScrollFrame", nil, cleanupPanel, "UIPanelScrollFrameTemplate")
+    detailScroll:SetPoint("TOPLEFT", 14, -359)
+    detailScroll:SetPoint("BOTTOMRIGHT", -33, 10)
+    local detailContent = CreateFrame("Frame", nil, detailScroll)
+    detailContent:SetSize(242, 1)
+    detailScroll:SetScrollChild(detailContent)
+    detailText = detailContent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    detailText:SetPoint("TOPLEFT")
+    detailText:SetWidth(240)
+    detailText:SetJustifyH("LEFT")
+    showCleanupDetail()
+  end
+  if cleanupMap ~= mapID then
+    cleanupMap, selectedSpot = mapID, nil
+    if cleanupScroll then cleanupScroll:SetVerticalScroll(0); showCleanupDetail() end
+  end
+  if cleanupButton then
+    cleanupButton:SetShown(not not eligible)
+    cleanupPanel:SetShown(not not (eligible and cleanupOpen))
+  end
+  return not not (eligible and cleanupOpen)
+end
+
 local ONE = { { nil, 0, 0, 1, 1 } } -- a zone map: its own data at full size
 function MQ.Refresh()
   if not WorldMapFrame then return end
   hideAll(); hideRoute()
-  if not Q("mapQuests") or questieLoaded() or not WorldMapFrame:IsShown() then return end
+  if not WorldMapFrame:IsShown() then return end
   local mapID = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+  local cleaning = updateCleanup(mapID)
+  if not cleaning and (not Q("mapQuests") or questieLoaded()) then return end
   if not mapID then return end
   local zones
   if mapData(mapID) then ONE[1][1] = mapID; zones = ONE
@@ -456,8 +674,8 @@ function MQ.Refresh()
     if d then
       -- zone coordinates (0-100) -> this map's; walking routes only on the zone map itself
       local function at(x, y) return z[2] * 100 + x * z[4], z[3] * 100 + y * z[5] end
-      local givers, turnins = Q("mapQuestGivers") ~= false, Q("mapQuestTurnins") ~= false -- 6.1.9: each on its own
-      local grey = Q("mapQuestsGrey") and true or false
+      local givers, turnins = cleaning or Q("mapQuestGivers") ~= false, cleaning or Q("mapQuestTurnins") ~= false -- 6.1.9: each on its own
+      local grey = cleaning or Q("mapQuestsGrey")
       for _, g in ipairs(givers and d.starts or {}) do
         for _, q in ipairs(g.quests) do
           if available(q, grey) then local x, y = at(g.x, g.y); local s = spot(x, y, g.name, whole and g.route or nil); s.avail[#s.avail + 1] = q end
@@ -487,12 +705,14 @@ function MQ.Refresh()
     local atlas = dq and (dq.raid and "raid" or "dungeon")
     if atlas and pin.badge.SetAtlas and pin.badge.atlas ~= atlas then pin.badge.atlas = atlas; pcall(pin.badge.SetAtlas, pin.badge, atlas) end
     pin.badge:SetShown(atlas and pin.badge.atlas == atlas or false)
-    pin:SetSize(size, size); pin:SetScale(scale); pin:SetFrameLevel(level + 10) -- above books and entrances (user 10.11.)
+    pin.cleanupLevel = level + 10
+    pin:SetSize(size, size); pin:SetScale(scale); pin:SetFrameLevel(pin.cleanupLevel) -- above books and entrances (user 10.11.)
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", child, "TOPLEFT", (s.x / 100) * w / scale, -(s.y / 100) * h / scale)
     pin:Show()
     if s.route and not Q("mapQuestNoRoutes") then showRoute(s.route, child, w, h, scale, level, s) end -- 6.2.12-beta5: can be hidden
   end
+  if cleaning then renderCleanup() end
   setWatch(used > 0)
   shiftPins()
 end
@@ -514,10 +734,14 @@ local function listen(on)
 end
 
 local hooked
-local function onShow() if Q("mapQuests") then listen(true) end; MQ.Refresh() end
-local function onHide() listen(false); hideAll() end
+local function onShow() listen(true); MQ.Refresh() end
+local function onHide()
+  listen(false); hideAll(); hideRoute()
+  cleanupOpen, selectedSpot = false, nil
+  if cleanupPanel then showCleanupDetail(); cleanupPanel:Hide() end
+end
 function MQ.Apply()
-  if Q("mapQuests") and not hooked and WorldMapFrame then
+  if not hooked and WorldMapFrame then
     hooked = true
     WorldMapFrame:HookScript("OnShow", onShow)
     WorldMapFrame:HookScript("OnHide", onHide)
@@ -525,7 +749,7 @@ function MQ.Apply()
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", MQ.Refresh) end
   end
   local open = WorldMapFrame and WorldMapFrame:IsShown()
-  listen(Q("mapQuests") and open and true or false)
+  listen(not not open)
   MQ.Refresh()
 end
 -- Quests on NPC tooltips (6.2.2, user 08.11.: "wenn ich einen npc ... drueber hover ... sollte dort die quest stehen die
@@ -605,11 +829,16 @@ function MQ._me(t) for k, v in pairs(t) do me[k] = v end wipe(bagHas) end
 
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("PLAYER_LOGIN")
-boot:SetScript("OnEvent", function(self)
-  self:UnregisterAllEvents()
+boot:SetScript("OnEvent", function(self, event)
+  if event == "ADDON_LOADED" then
+    if WorldMapFrame then self:UnregisterEvent(event); MQ.Apply() end
+    return
+  end
+  self:UnregisterEvent("PLAYER_LOGIN")
+  if not WorldMapFrame then self:RegisterEvent("ADDON_LOADED") end
   if FLT.QoL and FLT.QoL.On then FLT.QoL.On("mapQuests", MQ.Apply); FLT.QoL.On("mapQuestsContinent", MQ.Refresh)
     FLT.QoL.On("mapQuestGivers", MQ.Refresh); FLT.QoL.On("mapQuestTurnins", MQ.Refresh)
     FLT.QoL.On("mapQuestNoRoutes", MQ.Refresh)
     FLT.QoL.On("mapQuestsGrey", MQ.Refresh) end
-  if Q("mapQuests") then MQ.Apply() end
+  MQ.Apply()
 end)

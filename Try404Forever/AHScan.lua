@@ -100,6 +100,7 @@ local function readScan()
   local my, total, fixed, var, pending, fav = token, A.GetNumReplicateItems() or 0, {}, {}, {}, {}
   local me = UnitName and UnitName("player")
   state, progress = "reading", 0; updateButton()
+  if AS.onStart then FLT.SafeCall("AHScan", AS.onStart) end -- (also another addon's scan)
   local function add(t, key, p) if not t[key] or p < t[key] then t[key] = p end end
   local function finish()
     if my ~= token then return end
@@ -120,6 +121,7 @@ local function readScan()
       if FLT.Msg then FLT.Msg(string.format(L["Cheap Upgrade Scan complete: %d items scanned."], total)) end
     end
     state, lastDone = "idle", GetTime(); updateButton()
+    if AS.onDone then FLT.SafeCall("AHScan", AS.onDone) end -- (the OFA tab shows the new prices)
   end
   local deadline, queued
   local function stopLoading() itemEv:UnregisterEvent("GET_ITEM_INFO_RECEIVED"); itemEv:SetScript("OnEvent", nil) end
@@ -188,6 +190,7 @@ local function start()
   if state ~= "idle" or not (C_AuctionHouse and C_AuctionHouse.ReplicateItems) then return end
   if type(OneForAllDB) == "table" then OneForAllDB.ahScanLast = time() end
   state = "waiting"; updateButton()
+  if AS.onStart then FLT.SafeCall("AHScan", AS.onStart) end -- (the OFA tab hides its list until the scan is done)
   C_AuctionHouse.ReplicateItems()
   -- no answer (another addon's scan is less than 15 minutes old): read what the client has, if anything. 60 s (6.2.14, user 22.11.:
   -- right after logging in on a new day the message came - the server took longer than the 15 s waited before; a late answer
@@ -196,10 +199,15 @@ local function start()
   if C_Timer then C_Timer.After(AS.WAIT, function()
     if state ~= "waiting" or my ~= token then return end
     if (C_AuctionHouse.GetNumReplicateItems() or 0) > 0 then readScan()
-    else state = "idle"; updateButton(); if FLT.Msg then FLT.Msg(L["The auction house did not answer - another addon may have scanned in the last 15 minutes. Try again later."]) end end
+    else
+      state = "idle"; updateButton(); if FLT.Msg then FLT.Msg(L["The auction house did not answer - another addon may have scanned in the last 15 minutes. Try again later."]) end
+      if AS.onDone then FLT.SafeCall("AHScan", AS.onDone) end -- (the OFA tab shows its list again)
+    end
   end) end
 end
 AS.Start = start
+-- a scan is under way (6.9.0-beta4, user 03.12.: "beim scan flackert die anzeige ... erst wenn alles fertig geladen ist, die items anzeigen")
+function AS.Busy() return state ~= "idle" end
 
 -- the button: left of the favorites star in the search bar ---------------------------------------------------------
 -- "12 Min." / "3 Hr." in the client's language (the game's own SecondsToTime)
@@ -215,7 +223,14 @@ updateButton = function()
   local label = btn._label
   if state == "reading" then label:SetText(string.format(L["Reading %d%%"], progress))
   elseif state == "loading" then label:SetText(string.format(L["Loading items (%d)"], progress))
-  elseif state == "waiting" then label:SetText(L["Waiting for server..."])
+  elseif state == "waiting" then -- running dots, so the player sees something is going on (6.7.0-beta16, user 01.12.)
+    label:SetText((L["Waiting for server..."]:gsub("%.+$", ""):gsub("…$", "")) .. string.rep(".", AS.dots or 3))
+    if not AS.dotTicker and C_Timer and C_Timer.NewTicker then
+      AS.dotTicker = C_Timer.NewTicker(0.4, function()
+        if state ~= "waiting" then AS.dotTicker:Cancel(); AS.dotTicker, AS.dots = nil, nil; return end
+        AS.dots = (AS.dots or 0) % 3 + 1; updateButton()
+      end)
+    end
   else label:SetText(L["Cheap Upgrade Scan"]) end
   if btn.SetLook then btn:SetLook(state == "idle" and AS.CooldownLeft() == 0) end
 end
@@ -232,29 +247,29 @@ local function tooltip(self)
   GameTooltip:AddLine(L["Can be switched off: Quality of Life > Loot & Vendors."], 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
 end
-local function makeButton()
-  local ah = AuctionHouseFrame
-  if btn or type(ah) ~= "table" or not (FLT.UI and FLT.UI.GoldButton) then return end
-  -- "Cheap Upgrade Scan" (6.2.13-beta21, user 21.11.: the name says what it is for): a bit smaller text so it still fits
-  -- between the portrait and the star
-  -- on the search bar of the Buy page, so it is only shown there (user 21.11.: it stood on Sell and Auctionator's pages too)
-  local bar = type(ah.SearchBar) == "table" and ah.SearchBar.GetFrameLevel and ah.SearchBar or ah
-  btn = FLT.UI.GoldButton(bar, L["Cheap Upgrade Scan"], 118, 22, nil, 10)
-  local star = bar ~= ah and bar.FavoritesSearchButton
-  if star then btn:SetPoint("RIGHT", star, "LEFT", -6, 0) else btn:SetPoint("TOPLEFT", ah, "TOPLEFT", 52, -43) end
-  btn:SetFrameLevel((bar:GetFrameLevel() or 1) + 10)
+-- 6.7.0-beta11 (user 01.12.: "soll weg und in den OFA tab rein"): the button is made by the auction house's OFA tab (UI/AHTab.lua)
+-- in its header; before it stood on the search bar of the Buy page
+function AS.MakeButton(parent, blizz)
+  if btn then return btn end
+  if blizz then -- the game's red auction house button (the OFA tab in the auction house's own look, 6.7.0-beta12)
+    btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"); btn:SetSize(150, 22)
+    btn._label = { SetText = function(_, t) btn:SetText(t) end }
+    function btn:SetLook(ready) self:SetAlpha(ready and 1 or 0.6) end
+  elseif FLT.UI and FLT.UI.GoldButton then btn = FLT.UI.GoldButton(parent, L["Cheap Upgrade Scan"], 130, 22, nil, 10)
+  else return nil end
   btn:SetScript("OnClick", function(self) if AS.CooldownLeft() == 0 then start() end; tooltip(self) end)
   btn:SetScript("OnEnter", tooltip)
   btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  updateButton()
+  return btn
 end
 
 ev:RegisterEvent("AUCTION_HOUSE_SHOW")
 ev:RegisterEvent("AUCTION_HOUSE_CLOSED")
 ev:SetScript("OnEvent", function(_, e)
   if e == "AUCTION_HOUSE_SHOW" then
-    if not on() then if btn then btn:Hide() end return end
-    FLT.SafeCall("AHScan", makeButton)
-    if btn then btn:Show(); updateButton() end
+    if not on() then return end
+    updateButton()
     ev:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE")
   elseif e == "AUCTION_HOUSE_CLOSED" then
     ev:UnregisterEvent("REPLICATE_ITEM_LIST_UPDATE")

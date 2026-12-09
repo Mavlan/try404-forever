@@ -1,11 +1,11 @@
 local ADDON, FLT = ...
 
--- Barrow Deeps: announced Forever raid; boss names from the wowtbc.gg Forever
--- loot tables, story from Blizzard (BlizzCon 2026). Loot and quests are not known yet.
+-- Forever raid overview: https://worldofwarcraft.blizzard.com/en-us/news/24303009
+-- Official Forever raid preview: https://www.youtube.com/watch?v=SiSLScfbQmQ
 FLT.DUNGEON_REGISTRY["Barrow Deeps"] = {
     level = "60",
     location = "Mount Hyjal",
-    description = "New Forever raid for 10 players, opening on 9 December 2026: the barrow dens where the night elves keep their most dangerous prisoners, now touched by spreading corruption. One of its entrances lies on Mount Hyjal. Loot and quests are not known yet.",
+    description = "The Barrow Deeps is a level 60 raid for 10 players with eight bosses. Entrances connect to Mount Hyjal, Winterspring, and Blackmaw Hold. The raid preview shows five boss fragments used to forge the wardens’ brooch, which opens the prison section. The exact reputation requirement and individual boss gear drops are not yet verified.",
     icon = "Interface\\Icons\\INV_Misc_Bone_ElfSkull_01",
     quests = {},
     bosses = {

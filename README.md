@@ -20,16 +20,15 @@
 - **副本地图**：查看房间布局、推荐路线和首领头像；点击首领查看战利品。支持拖动、缩放，以及查看入口和路线。
 - **实时位置**：在支持的副本地图中显示角色位置，并以职业图标和光圈标记。点击「找到我」可把地图移回角色附近。
 - **小地图窗口**：将副本地图切换为独立的小窗口，可移动、调整大小并在游戏过程中保留显示。
-- **地图设置**：可控制副本内按 M 的行为，并在「便捷功能 → 地图与导航 → 副本」关闭人物定位。
+- **地图设置**：可控制副本内按 M 打开手册地图，并切换楼层、首领标记和路线。
 - **副本追踪器**：查看首领进度、计时、战利品和相关任务提示；支持愿望清单星标和装备提升标记，并可查看历史记录。
 - **钥匙与入场任务**：查看已收录的副本钥匙、准入要求和任务链，跟踪自己的准备进度。
 - **副本任务**：查看任务目标、奖励及相关 NPC；支持的场景中可以查看前置任务和分享任务。
 
-- **手绘地图（CurseForge 6.7.0.2）**：9 个 Forever 地城默认使用手绘图，另有 Prismatic Talus 和阿塔哈卡神庙的独立看图页。这两张独立图暂不叠加导航。
+- **副本底图**：使用暴雪羊皮纸地图和 Santiago Reyes 授权的手绘地图。
 
-**定位说明：**实时定位使用游戏提供的导航测距，定位期间会暂用原本的导航追踪；关闭定位后会尝试恢复原先目标。血色修道院、洛丹伦废墟、奥达曼和哀嚎洞穴已进行游戏内测试，其他副本仍在验证，位置可能短暂延迟或出现误差。
 
-> 最新功能请以 [CurseForge 发布记录](https://www.curseforge.com/wow/addons/try404/files) 为准。本仓库的源码版本可能与安装包不同。
+> 当前源码与 [CurseForge 6.13.0.1 提交包](https://www.curseforge.com/wow/addons/try404/files/10173385) 对应。
 
 ## 装备、套装与声望
 
@@ -124,7 +123,7 @@
 - **公会小游戏**：与同样启用该功能的成员使用已收录的小游戏。
 - **世界地图地标**：按需显示副本入口、飞行点、交通路线、地区连接、藏书和已收录的特殊地点。
 - **任务与探索地图**：设置任务标记、低等级任务、行走路线、未探索区域与地区等级范围。
-- **副本地图设置**：选择副本内按 M 打开手册地图，并可独立关闭实时定位。
+- **副本地图设置**：可设置副本内按 M 打开手册地图。
 
 ### 战斗信息、提醒与其他
 
@@ -156,7 +155,7 @@ Try404 的手绘地下城地图由 **Santiago Reyes** 绘制，出自 *Atlas de 
 
 Try404 是基于 [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever)（Smoergi 和贡献者） 独立维护的社区分支，并非 OneForAll 官方版本。感谢以下项目及贡献者提供的参考、数据或组件：
 
-- **Try404**：副本实时定位实现与中文本地化；小地图参考 OneForAll。
+- **Try404**：副本地图整合与中文本地化；小地图参考 OneForAll。
 - **Tarolg / Forever Simple World Map**：副本地图布局数据；房间图像来自游戏客户端。
 - **Checkov23 / Forever Dungeon Routes**：副本路线、房间和楼层参考数据；原项目说明早期路线参考 aetherflask.com。
 - **foreverchanges.pro**：部分新副本首领和入口位置参考。
@@ -185,18 +184,16 @@ Bring gear research, dungeon routes, profession planning and optional everyday t
 
 ## Dungeons and raids
 
-- **Hand-drawn maps (CurseForge 6.7.0.2)**: Nine Forever dungeons use drawn maps by default. Prismatic Talus and the Sunken Temple also have standalone artwork views without navigation overlays.
+- **Dungeon artwork**: Blizzard parchment maps and hand-drawn maps used with permission from Santiago Reyes.
 
 - **Dungeon browser**: Explore supported dungeons and raids by level, with entrances, zones, bosses, quests and loot.
 - **Dungeon maps**: Pan and zoom room layouts and routes, and click boss portraits to inspect drops.
-- **Live position**: See your character on supported dungeon maps with a class icon and highlight. Use **Find Me** to recenter the map.
 - **Compact map**: Open the dungeon map in a separate movable, resizable window while you play.
-- **Map controls**: Configure the dungeon map on M and switch position tracking off under Quality of Life → Map & Navigation → Dungeons.
+- **Map controls**: Configure whether M opens the guide map in a dungeon. Switch floors and toggle bosses and routes on the map.
 - **Run tracker**: Follow boss progress, time, loot and quest indicators, with wishlist and upgrade markers and run history.
 - **Keys and attunements**: Review supported dungeon keys, entry requirements and quest chains.
 - **Dungeon quests**: Inspect objectives, rewards and NPCs, with prerequisite information and quest sharing where supported.
 
-Positioning uses game-provided navigation distances and temporarily takes over navigation tracking. It attempts to restore the previous target when disabled. Scarlet Monastery, Ruins of Lordaeron, Uldaman and Wailing Caverns have been tested in game; other dungeons still need verification, and the displayed position may be delayed or inaccurate.
 
 > See the [CurseForge release notes](https://www.curseforge.com/wow/addons/try404/files) for current features. This checkout may differ from the packaged release.
 
@@ -293,7 +290,7 @@ These helpers can be configured individually. Some depend on game settings, comp
 - **Guild games**: Use included games with guild members who have also enabled them.
 - **World map landmarks**: Optionally show dungeon entrances, flight points, transport, zone transitions, books and included special locations.
 - **Quests and exploration**: Configure quest markers, low-level quests, walking routes, unexplored areas and zone level ranges.
-- **Dungeon map controls**: Choose dungeon-map behavior on M and independently disable live positioning.
+- **Dungeon map controls**: Choose whether M opens the guide map inside a dungeon.
 
 ### Combat information, alerts and other helpers
 
@@ -325,7 +322,7 @@ The hand-drawn dungeon maps are by **Santiago Reyes**, from *Atlas de Azeroth: F
 
 Try404 is an independently maintained community fork of [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever) by Smoergi and contributors, not an official OneForAll release. We thank the following projects and contributors for references, data or components:
 
-- **Try404**: Dungeon-position implementation and Chinese localization; the compact map is inspired by OneForAll.
+- **Try404**: Dungeon map integration and Chinese localization. The compact map is inspired by OneForAll.
 - **Tarolg / Forever Simple World Map**: Dungeon map layout data; room images come from the game client.
 - **Checkov23 / Forever Dungeon Routes**: Dungeon route, room and floor reference data; its early route traces referenced aetherflask.com.
 - **foreverchanges.pro**: Selected new-dungeon boss and entrance position references.

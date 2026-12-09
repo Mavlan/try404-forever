@@ -78,9 +78,9 @@ local function findCurrentDungeon()
   local wanted = normalize(name)
   -- A current measured position can distinguish the Scarlet wings, whose
   -- instance ID and entrance-area name otherwise look identical.
-  if instanceID == 189 and FLT.DungeonPosition and FLT.DungeonPosition.GetDetectedDungeon then
+  if (instanceID == 189 or instanceID == 229 or instanceID == 429) and FLT.DungeonPosition and FLT.DungeonPosition.GetDetectedDungeon then
     local measured=FLT.DungeonPosition.GetDetectedDungeon()
-    if measured then return measured,true end
+    if measured and (instanceID == 189 or measured.instanceID == instanceID) then return measured,true end
   end
   -- Scarlet Monastery wings share one instance ID: tell them apart by the map.
   local uiMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
@@ -222,10 +222,10 @@ local function memberCanTake(unit, name, q)
   if lvl and lvl > 0 and q.required and lvl < q.required then return false end
   local faction = UnitFactionGroup and FLT.Str((UnitFactionGroup(unit)))
   if faction and q.side and q.side ~= "Both" and q.side ~= "Neutral" and q.side ~= faction then return false end
-  if q.class and UnitClass then
+  if (q.class or q.classes) and UnitClass then
     local _, token = UnitClass(unit)
     token = FLT.Str(token)
-    if token and token ~= q.class then return false end
+    if token and FLT.QuestClassOK and not FLT.QuestClassOK(q, token) then return false end
   end
   return true
 end

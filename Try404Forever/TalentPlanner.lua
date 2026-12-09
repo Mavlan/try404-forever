@@ -760,7 +760,6 @@ function FLT:CreateTalentPlannerPanel(parent)
     ordIcons[i]=b
     return b
   end
-  if UI.NewMark then local m=UI.NewMark(footer,string.format(L["New in OneForAll %s."],"6.5.0")); m:SetPoint("LEFT",footer,"RIGHT",2,0) end -- TODO.md "Neu-Markierungen"
   fillOrder=function()
     local st=stateFor(selectedClass); local list=pointOrder(st)
     local n=math.min(#list,ORD_MAX)

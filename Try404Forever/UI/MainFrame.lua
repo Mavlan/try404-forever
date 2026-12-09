@@ -39,6 +39,15 @@ local function ensurePanel(key)
   end
 end
 function UI.EnsurePanel(key) return ensurePanel(key) end
+-- the tab a frame sits in (its key), nil when it is not part of a built tab (UI/Search.lua)
+function UI.PanelKeyOf(f)
+  local guard = 0
+  while f and guard < 40 do
+    for k, p in pairs(panels) do if p == f then return k end end
+    f = f.GetParent and f:GetParent() or nil
+    guard = guard + 1
+  end
+end
 
 local function setPanelTab(tab)
   if tab == "level60" and UI.CanOpenLevel60 and not UI.CanOpenLevel60(UnitLevel and UnitLevel("player")) then return end
@@ -383,7 +392,7 @@ local function openBottom(rr, anchor)
   if p[9] then p[9]:ClearAllPoints(); p[9]:SetPoint("TOPLEFT", p[1], "BOTTOMRIGHT"); p[9]:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -8, 0) end
   return rr
 end
-local function makeTab(parent, text, w, h, key)
+local function makeTab(parent, text, w, h, key, glyph, page)
   local RING = UI.ASSET_ROOT .. "window_ring" -- radius 4, line 1 at corner size 8
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w, h)
@@ -398,7 +407,36 @@ local function makeTab(parent, text, w, h, key)
   local glow = UI.Nine(b, b, UI.ASSET_ROOT .. "btn_glow", 10, 6, "BACKGROUND", -1)
   local function glowTop() for k, t in ipairs(glow.pieces) do if k == 3 or k == 4 or k == 6 or k == 9 then t:Hide() end end end
   glowTop()
-  local point = UI.GlowLine(b)
+  -- page tabs (UI.TabButton; beta23, user 07.12.2026: "den leuchtenden strahl weg ... die hellere linie ... unten links und rechts
+  -- etwas auslaufen lassen. unten am button soll dann keine linie sein ... vom highlight einen kleinen fade zum dunkleren nach
+  -- unten"): no glow line; the active plate fades into the page at its bottom, and the gold edge runs out in two short feet
+  local point, feet
+  if not page then point = UI.GlowLine(b)
+  else
+    feet = {}
+    -- beta24 (user 07.12.2026, screenshot: "unter wishlist ist kein schoener uebergang"): the black shade of beta23 ended darker
+    -- than the page (13,9,5 against 24,21,17) - a hard edge. Now a gradient that ends in the page's own colour.
+    local fade = b:CreateTexture(nil, "BACKGROUND", nil, 3); fade:SetColorTexture(1, 1, 1, 1)
+    fade:SetPoint("BOTTOMLEFT", 1, 0); fade:SetPoint("BOTTOMRIGHT", -1, 0); fade:SetHeight(math.floor(h * 0.6))
+    do
+      local r, g, bl = 0.094, 0.082, 0.067 -- the page behind the tabs
+      if not (fade.SetGradient and CreateColor and pcall(fade.SetGradient, fade, "VERTICAL", CreateColor(r, g, bl, 1), CreateColor(r, g, bl, 0))) then
+        if fade.SetGradientAlpha then fade:SetGradientAlpha("VERTICAL", r, g, bl, 1, r, g, bl, 0) else fade:SetColorTexture(r, g, bl, 0.5) end
+      end
+    end
+    UI.MarkBG(fade)
+    feet[1] = fade
+    for i = 1, 2 do
+      local t = b:CreateTexture(nil, "BORDER", nil, 2); t:SetSize(12, 1); t:SetColorTexture(1, 1, 1, 1)
+      local r, g, bl = 1, 0.80, 0.40
+      local a1, a2 = i == 1 and 0 or 1, i == 1 and 1 or 0 -- (solid at the tab, gone 12 px out)
+      if not (t.SetGradient and CreateColor and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(r, g, bl, a1), CreateColor(r, g, bl, a2))) then
+        if t.SetGradientAlpha then t:SetGradientAlpha("HORIZONTAL", r, g, bl, a1, r, g, bl, a2) else t:SetColorTexture(r, g, bl, 0.5); t:SetWidth(6) end
+      end
+      if i == 1 then t:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", 1, 0) else t:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", -1, 0) end
+      feet[i + 1] = t
+    end
+  end
   local hov = openBottom(UI.RoundRect(b, inner, "HIGHLIGHT", 0, 8, 0, 0.07, 0.06, 0.04, 1), inner)
   for _, t in ipairs(hov.pieces) do t:SetBlendMode("ADD") end
   local label = FLT.NewFS(b, nil, "OVERLAY", "GameFontNormal")
@@ -426,7 +464,10 @@ local function makeTab(parent, text, w, h, key)
   function b:SetActive(on)
     on = on and true or false
     plateOff:SetShown(not on); edgeOff:SetShown(not on)
-    plate:SetShown(on); edge:SetShown(on); sheen:SetShown(on); glow:SetShown(on); point:SetShown(on)
+    plate:SetShown(on); edge:SetShown(on); sheen:SetShown(on); glow:SetShown(on)
+    if point then point:SetShown(on) end
+    -- (b.footLeft / b.footRight = false: the first / last tab of a row has no foot on its outer side)
+    if feet then feet[1]:SetShown(on); feet[2]:SetShown(on and b.footLeft ~= false); feet[3]:SetShown(on and b.footRight ~= false) end
     glowTop()
     label:SetTextColor(unpack(on and TAB_TEXT_ON or TAB_TEXT))
     if b.glyph then b.glyph:SetVertexColor(unpack(on and TAB_ICON_ON or TAB_ICON)) end
@@ -434,8 +475,19 @@ local function makeTab(parent, text, w, h, key)
   b:SetActive(false)
   b:SetScript("OnMouseDown", function() place(1, -1) end)
   b:SetScript("OnMouseUp", function() place(0, 0) end)
+  -- (as a GoldButton: a text wider than the tab makes it wider - UI.ButtonRow lays rows of them out)
+  function b:SetLabel(t)
+    label:SetText(t or ""); text = t or ""
+    local need = b:ContentWidth() + 22
+    if need > (b:GetWidth() or 0) then b:SetWidth(need) end
+    place(0, 0)
+  end
   return b
 end
+-- 6.11.0-beta22 (user 07.12.2026: the Gear Planner's list buttons "sollen aussehen wie tabs, also eher in richtung unserer tab
+-- leiste"): the main tabs' look for a row of tabs inside a page; b:SetActive(on), b:SetLabel(text). The caller draws the line
+-- they stand on (1 px under them; the active tab reaches over it).
+function UI.TabButton(parent, text, w, h) return makeTab(parent, text, w, h, nil, nil, true) end
 
 -- The window's rounded line (see OrnateFrame) drawn over the template's border; the template's own border is hidden.
 local function decorateWindow()
@@ -503,7 +555,14 @@ local function decorateWindow()
     -- ht10 (user 30.10.): over the whole width again
     art:SetPoint("TOPLEFT", 1, -1); art:SetPoint("TOPRIGHT", -1, -1); art:SetHeight(HDR.bannerH)
     -- ht6 (user 30.10.): the user's banner picture to try (Assets/header_banner, tools/art/header_banner.py)
-    FLT.SetTex(art, UI.ASSET_ROOT .. "try404_banner"); art:SetTexCoord(0, 1, 0, 1)
+    art:SetTexCoord(0, 1, 0, 1)
+    function UI.RefreshBanner()
+      local t = date and date("*t")
+      local winter = t and (t.month == 12 or (t.month == 1 and t.day <= 6))
+      local on = type(OneForAllDB) == "table" and OneForAllDB.seasonalBanner == true
+      FLT.SetTex(art, UI.ASSET_ROOT .. (winter and on and "header_banner_winter" or "try404_banner"))
+    end
+    UI.RefreshBanner()
     local dim = frame:CreateTexture(nil, "BORDER", nil, 1); dim:SetAllPoints(art); dim:SetColorTexture(0, 0, 0, 0.12)
     local BG = { 0.065, 0.058, 0.048 }
     local solid = frame:CreateTexture(nil, "BORDER", nil, 2); solid:SetColorTexture(BG[1], BG[2], BG[3], 1)
@@ -538,6 +597,7 @@ local function decorateWindow()
   close:SetScript("OnClick", function() frame:Hide() end)
   close:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(CLOSE or "Close"); GameTooltip:Show() end)
   close:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  if UI.AttachSearch then FLT.SafeCall("Search", UI.AttachSearch, frame, close) end
 
 
 end
@@ -561,7 +621,7 @@ local function buildUI()
   local db = windowDB()
   frame:SetScale(clampScale(db.scale or 1))
   db.moveAlpha = nil -- "opacity while moving" (5.6.1-beta3) was removed again
-  frame:HookScript("OnShow", function() UI.ApplyWindowAlpha() end)
+  frame:HookScript("OnShow", function() UI.ApplyWindowAlpha(true) end)
   if db.left and db.top then
     frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", db.left, db.top)
   else
@@ -688,8 +748,8 @@ local MIN_ALPHA, DEFAULT_ALPHA = 0.7, 0.95
 function UI.GetWindowAlpha()
   return math.max(MIN_ALPHA, math.min(1, tonumber(windowDB().alpha) or DEFAULT_ALPHA))
 end
-function UI.ApplyWindowAlpha()
-  if UI.SetBackgroundAlpha then UI.SetBackgroundAlpha(UI.GetWindowAlpha()) end
+function UI.ApplyWindowAlpha(force)
+  if UI.SetBackgroundAlpha then UI.SetBackgroundAlpha(UI.GetWindowAlpha(), force) end
   UI.ApplyWindowColors()
 end
 -- own background and text colour (6.2.14, Settings > Window; nil = the default look): windowDB().bgColor / textColor = { r, g, b }

@@ -110,6 +110,8 @@ local function saveGold()
   local _, cls = UnitClass("player")
   FLT.CharSave(t, { c, cls }, legacy)
 end
+-- also without the info bar (6.8.0-beta17: Characters.lua calls it at login and on PLAYER_MONEY; money = from that event)
+function FLT.SaveGold(money) if money then moneyEvent = true end; saveGold() end
 -- gold / bag slots open the bags: with the combined bag a secure click on the game's backpack button (6.2.10, Discord
 -- kaanu 15.11.: ToggleAllBags from our code tainted the combined bag - with a controller the pad controls broke until
 -- /reload); separate bags keep the ordinary click (the backpack button opens only the backpack there)
@@ -272,47 +274,171 @@ add({ key = "books", label = N"Library Books", icon = "Interface\\Icons\\INV_Mis
 -- Profession cooldowns (6.5.0, Discord elbarto / hamelrs: "see the cooldown of your saltshaker, arcanite bar, mooncloth ...",
 -- "on all characters"): when a character crafts a recipe with days between crafts (FLT.CRAFT_COOLDOWN), or logs in, the time it
 -- is ready again is kept (OneForAllDB.profCD[character] = { [group] = ready (epoch), ... }); the bar shows how many are ready.
--- The transmutes share one cooldown and are shown as one.
-local TRANSMUTE = { [11479] = true, [11480] = true, [17187] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true,
-  [17563] = true, [17564] = true, [17565] = true, [17566] = true }
+-- The transmutes of the Forever client's spell category 310 "Transmute - Alchemy" share one cooldown and are shown as one: Arcanite,
+-- the elemental transmutes, Refined Scale of Onyxia, Legionite (wago SpellCategories / SpellCooldowns, product wowf, checked 03.12.2026
+-- - user: "ich glaube nicht dass transmute iron to gold davon betroffen ist"). Iron to Gold and Mithril to Truesilver have an hour
+-- of their own each (RecoveryTime, no category) - beta14 counted them in.
+local TRANSMUTE = { [17187] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true, [17563] = true, [17564] = true,
+  [17565] = true, [17566] = true, [22430] = true, [25146] = true, [1317279] = true }
 local function cdGroup(spell) return TRANSMUTE[spell] and "transmute" or spell end
+-- a cooldown that began before the computer was started comes back with a start time above GetTime(): the game's millisecond clock
+-- wrapped around 2^32 ms (49.7 days) - 6.8.1 (user 03.12.: "Transmute 51d 3h" in the info bar, the recipe said 1 day 10 hours)
+local WRAP = 2 ^ 32 / 1000
+local function realStart(start, up) if start and up and start > up then return start - WRAP end return start end
 local function cdDB()
   if type(OneForAllDB) ~= "table" then return nil end
   OneForAllDB.profCD = OneForAllDB.profCD or {}
   return OneForAllDB.profCD
 end
+local function readableCooldownNumber(value)
+  return not (issecretvalue and issecretvalue(value)) and type(value) == "number"
+end
+-- which transmute the shared cooldown is for (6.9.0-beta9, user 04.12.: "nur 'Transmute' statt Transmute Arcanite Bar"): the last one
+-- crafted, else the only one of the group the character knows; kept in profCD[key].names.transmute (a spell ID)
+local lastTransmute
+-- Items with a long cooldown of their own (6.10.0-beta16, user 06.12.2026: "es gibt einen salzstreuer den lederer verwenden koennen
+-- mit einem CD ... aehnlich wie ein transmute cd"): the Salt Shaker (item 15846) makes Refined Deeprock Salt with spell 19566,
+-- 71 hours in the Forever client (ItemEffect / SpellCooldowns 255600000 ms). No recipe of the profession window, so not in
+-- FLT.CRAFT_COOLDOWN: read from the item's cooldown while the character has it, noted under the spell it casts (the spell's
+-- name is the item's) - alert, bar, Characters and the choice of tracked cooldowns then work as for a transmute.
+local ITEM_CD = { [19566] = 15846 }
+-- The item's cooldown, read from the SLOT it lies in (6.11.0-beta5, user 06.12.2026 16:08: the Salt Shaker in the bank showed
+-- "Ready" with 2 days 8 hours left - GetItemCooldown(itemID) answers 0 for an item that is not in the bags): bags, and the bank
+-- while it is open. -> start, dur; nil when the item is in no slot we can read (bank closed): what was noted stays then.
+local function slotCooldown(item)
+  local C = C_Container
+  local slots, idAt, cdAt = (C and C.GetContainerNumSlots) or GetContainerNumSlots, (C and C.GetContainerItemID) or GetContainerItemID,
+    (C and C.GetContainerItemCooldown) or GetContainerItemCooldown
+  if not (slots and idAt and cdAt) then return nil end
+  for bag = -1, 12 do
+    local count = call(slots, bag)
+    for slot = 1, readableCooldownNumber(count) and count or 0 do
+      local id = call(idAt, bag, slot)
+      if readableCooldownNumber(id) and id == item then
+        return call(cdAt, bag, slot)
+      end
+    end
+  end
+end
 local function noteCooldowns()
   local d, key = cdDB(), FLT.CharKey and FLT.CharKey()
   if not (d and key and FLT.CRAFT_COOLDOWN) then return end
-  local mine, now, up = {}, time(), GetTime and GetTime() or 0
+  local mine, unreadable, now, up = {}, {}, time(), GetTime and GetTime() or 0
+  local tmKnown, tmCount = nil, 0
   for spell in pairs(FLT.CRAFT_COOLDOWN) do
     if IsPlayerSpell and call(IsPlayerSpell, spell) then
       local start, dur = call(GetSpellCooldown, spell)
-      if C_Spell and C_Spell.GetSpellCooldown and not start then
-        local info = call(C_Spell.GetSpellCooldown, spell); if type(info) == "table" then start, dur = info.startTime, info.duration end
+      if C_Spell and C_Spell.GetSpellCooldown and (not readableCooldownNumber(start) or not readableCooldownNumber(dur)) then
+        local info = call(C_Spell.GetSpellCooldown, spell)
+        if not (issecretvalue and issecretvalue(info)) and type(info) == "table" then
+          start, dur = info.startTime, info.duration
+        end
       end
-      local ready = (start and dur and start > 0 and dur > 2) and math.floor(now + (start + dur - up)) or now
       local g = cdGroup(spell)
-      if not mine[g] or ready > mine[g] then mine[g] = ready end
+      if g == "transmute" then tmKnown, tmCount = spell, tmCount + 1 end
+      if readableCooldownNumber(start) and readableCooldownNumber(dur) then
+        start = realStart(start, up)
+        local ready = (start ~= 0 and dur > 2) and math.floor(now + (start + dur - up)) or now
+        if not mine[g] or ready > mine[g] then mine[g] = ready end
+      else
+        unreadable[g] = true
+      end
+    end
+  end
+  for spell, item in pairs(ITEM_CD) do
+    local count = call((C_Item and C_Item.GetItemCount) or GetItemCount, item, true)
+    if not readableCooldownNumber(count) then
+      unreadable[spell] = true
+    elseif count > 0 then
+      local start, dur = slotCooldown(item)
+      if readableCooldownNumber(start) and readableCooldownNumber(dur) then
+        start = realStart(start, up)
+        mine[spell] = (start ~= 0 and dur > 2) and math.floor(now + (start + dur - up)) or now
+      else
+        unreadable[spell] = true
+      end
+    end
+  end
+  -- Restricted reads must not replace a known cooldown with Ready.
+  local previous = d[key] and d[key].cds
+  for g in pairs(unreadable) do
+    local ready = previous and previous[g]
+    if ready and (not mine[g] or ready > mine[g]) then
+      mine[g] = ready
+    elseif mine[g] == now and not ready then
+      mine[g] = nil
     end
   end
   local cls = UnitClass and select(2, UnitClass("player")) -- (select: "_, cls = f and f()" would keep only one value)
-  if next(mine) then d[key] = { cds = mine, name = UnitName and UnitName("player"), class = cls, realm = GetRealmName and GetRealmName() } else d[key] = nil end
+  local old = type(d[key]) == "table" and d[key].names
+  local tm = lastTransmute or (tmCount == 1 and tmKnown) or (old and old.transmute)
+  if next(mine) then
+    d[key] = { cds = mine, name = UnitName and UnitName("player"), class = cls, realm = GetRealmName and GetRealmName(), names = (mine.transmute and tm) and { transmute = tm } or nil }
+  else d[key] = nil end
+  if IB.CdAlert then IB.CdAlert() end -- (the alert and its timer for the next one, beta7)
 end
 IB._noteCooldowns = noteCooldowns -- tests
 do
   local f = CreateFrame("Frame")
-  f:RegisterEvent("PLAYER_LOGIN")
+  f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("BANKFRAME_OPENED") -- (the bank: an item with a cooldown lying there can be read now)
   pcall(f.RegisterUnitEvent or f.RegisterEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
   f:SetScript("OnEvent", function(_, event, _, _, spell)
     if event == "PLAYER_LOGIN" then if C_Timer then C_Timer.After(5, noteCooldowns) end return end
-    if FLT.CRAFT_COOLDOWN and FLT.CRAFT_COOLDOWN[spell] and C_Timer then C_Timer.After(1, noteCooldowns) end
+    if issecretvalue and issecretvalue(spell) then return end
+    if event == "BANKFRAME_OPENED" then if C_Timer then C_Timer.After(0.5, function() noteCooldowns(); if IB.Refresh then IB.Refresh() end end) end return end
+    if FLT.CRAFT_COOLDOWN and (FLT.CRAFT_COOLDOWN[spell] or ITEM_CD[spell]) and C_Timer then
+      if TRANSMUTE[spell] then lastTransmute = spell end
+      C_Timer.After(1, noteCooldowns)
+    end
   end)
 end
-local function cdName(g)
-  if g == "transmute" then return L["Transmute"] end
+-- the name of a cooldown group; entry = the character's profCD entry (its transmute's name)
+local function cdName(g, entry)
+  if g == "transmute" then
+    local id = type(entry) == "table" and type(entry.names) == "table" and entry.names.transmute
+    if not id then return L["Transmute"] end
+    g = id
+  end
   local n = (C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, g)) or (GetSpellInfo and call(GetSpellInfo, g))
   return n or tostring(g)
+end
+FLT.CraftCdName = cdName
+-- Which cooldowns are tracked (6.9.0-beta10, user 04.12.: "wir brauchen eine moeglichkeit auszuwaehlen welchen transmute man tracken
+-- will" - the one-hour Iron to Gold / Mithril to Truesilver alerted all the time): OneForAllDB.profCdOff[group] = true hides a cooldown
+-- for all characters - no alert, not counted on the bar, not in Characters. The recipe's own cooldown text (Profit) stays.
+local function cdOff(g) local o = type(OneForAllDB) == "table" and OneForAllDB.profCdOff; return type(o) == "table" and o[g] or false end
+FLT.CraftCdOff = cdOff
+-- the cooldowns any character has, as menu rows (checked = tracked)
+local function cdMenuItems()
+  local seen, items, tm = {}, {}, {}
+  for _, c in pairs(type(OneForAllDB) == "table" and OneForAllDB.profCD or {}) do
+    for g in pairs(type(c) == "table" and c.cds or {}) do
+      if not seen[g] then seen[g] = true; items[#items + 1] = { key = g, label = cdName(g), checked = not cdOff(g) } end
+      -- the shared transmute cooldown carries the characters' transmutes: "Transmute: Arcanite" (beta12, user 04.12.: "da fehlt bei
+      -- transmute irgendwie noch der name dahinter"); several different ones: "Transmute: Arcanite / Transmute: Water to Air"
+      if g == "transmute" then
+        local n = cdName(g, c)
+        if n ~= L["Transmute"] and not tm[n] then tm[n] = true; tm[#tm + 1] = n end
+      end
+    end
+  end
+  if #tm > 0 then
+    table.sort(tm)
+    for _, it in ipairs(items) do if it.key == "transmute" then it.label = table.concat(tm, " / ") end end
+  end
+  table.sort(items, function(a, b) return a.label < b.label end)
+  if #items == 0 then items[1] = { label = L["No profession cooldowns yet - they are noted when a character crafts one or logs in."] } end
+  return items
+end
+IB._cdMenuItems = cdMenuItems
+function FLT.CraftCdMenu(owner)
+  if not (UI and UI.OpenCascadeMenu) then return end
+  UI.OpenCascadeMenu(owner, cdMenuItems, function(g)
+    OneForAllDB.profCdOff = type(OneForAllDB.profCdOff) == "table" and OneForAllDB.profCdOff or {}
+    OneForAllDB.profCdOff[g] = (not OneForAllDB.profCdOff[g]) or nil
+    if IB.CdAlert then IB.CdAlert() end
+    if IB.Refresh then IB.Refresh() end
+  end, 230)
 end
 local function cdLeft(ready) return math.max(0, (ready or 0) - time()) end
 local function cdTime(sec)
@@ -320,11 +446,99 @@ local function cdTime(sec)
   if sec >= 86400 then return fmt("%dd %dh", floor(sec / 86400), floor(sec % 86400 / 3600)) end
   return fmt("%dh %02dm", floor(sec / 3600), floor(sec % 3600 / 60))
 end
+-- the cooldown of a recipe for this character (6.8.0-beta14, user 03.12.: "transmute cd wird dort nicht angezeigt im profit tab"):
+-- seconds left (0 = ready) and the text, or nil when the recipe has none / is not known here
+function FLT.CraftCooldown(spell)
+  if not (FLT.CRAFT_COOLDOWN and FLT.CRAFT_COOLDOWN[spell]) then return nil end
+  local d, key = cdDB(), FLT.CharKey and FLT.CharKey()
+  local c = d and key and d[key]
+  local r = type(c) == "table" and c.cds and c.cds[cdGroup(spell)]
+  if not r then return nil end
+  local left = cdLeft(r)
+  return left, cdTime(left), TRANSMUTE[spell] and true or false
+end
+-- XP per hour (6.9.0-beta7, Discord flikera, 5 votes): counted from the first time the element is drawn this session; a click starts
+-- it again. Level-ups are carried over (the rest of the old level counts).
+local xph = {}
+local function xphUpdate()
+  local cur, need, now = UnitXP("player") or 0, max(1, UnitXPMax("player") or 1), GetTime and GetTime() or 0
+  if not xph.t0 then xph.t0, xph.gain, xph.last, xph.lastMax = now, 0, cur, need; return end
+  local d = cur - xph.last
+  if d < 0 then d = (xph.lastMax - xph.last) + cur end -- a level-up
+  if d > 0 then xph.gain = xph.gain + d end
+  xph.last, xph.lastMax = cur, need
+end
+local function xphRate()
+  local now = GetTime and GetTime() or 0
+  local dt = xph.t0 and (now - xph.t0) or 0
+  if dt < 30 or (xph.gain or 0) <= 0 then return nil, dt end
+  return xph.gain / dt * 3600, dt
+end
+local function short(n) if n >= 10000 then return fmt("%.0fk", n / 1000) elseif n >= 1000 then return fmt("%.1fk", n / 1000) end return fmt("%d", n) end
+IB._xph = xph -- (tests)
+add({ key = "xph", label = N"XP per hour", icon = "Interface\\Icons\\INV_Misc_PocketWatch_02", tick = true,
+  events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" },
+  text = function()
+    xphUpdate()
+    local r = xphRate()
+    return r and fmt(L["%s XP/h"], short(r)) or grey(fmt(L["%s XP/h"], "-"))
+  end,
+  tip = function(tt)
+    local r, dt = xphRate()
+    tt:AddDoubleLine(L["This session"], fmt("%d:%02d", floor(dt / 3600), floor(dt % 3600 / 60)), 1, 0.82, 0, 1, 1, 1)
+    tt:AddDoubleLine(L["Experience gained"], BreakUpLargeNumbers and BreakUpLargeNumbers(xph.gain or 0) or (xph.gain or 0), 1, 1, 1, 1, 1, 1)
+    if r then
+      local left = max(0, (UnitXPMax("player") or 0) - (UnitXP("player") or 0)) / r * 3600
+      tt:AddDoubleLine(L["Next level in about"], fmt("%d:%02d", floor(left / 3600), floor(left % 3600 / 60)), 1, 1, 1, 0.3, 1, 0.3)
+    end
+    tt:AddLine(L["Click: start counting again"], 0.75, 0.75, 0.75)
+  end,
+  click = function() xph.t0 = nil; xphUpdate() end })
+
+-- Alert when a profession cooldown of any of your characters is ready (6.9.0-beta7, Discord _emmie / tarballqc, 16 votes; QoL
+-- "profCdAlert", off by default): once per cooldown - a moment after login for the ones that got ready while you were away, and by
+-- ONE timer for the next one that gets ready in this session. Runs without the info bar.
+local cdAlertTimer
+local function cdAlert()
+  local Q = FLT.QoL
+  local d = cdDB()
+  if not (d and Q and Q.Get and Q.Get("profCdAlert")) then return end
+  OneForAllDB.profCdTold = OneForAllDB.profCdTold or {}
+  local told, now, nextAt = OneForAllDB.profCdTold, time(), nil
+  for key, c in pairs(d) do
+    if type(c) == "table" then
+      for g, ready in pairs(c.cds or {}) do
+        local id = tostring(key) .. ":" .. tostring(g)
+        if cdOff(g) then -- not tracked
+        elseif ready <= now then
+          if told[id] ~= ready then
+            told[id] = ready
+            local text = fmt(L["%s: %s is ready."], c.name or "?", cdName and cdName(g, c) or tostring(g))
+            if FLT.Msg then FLT.Msg(text) end
+            if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 0.3, 1, 0.4) end
+          end
+        elseif not nextAt or ready < nextAt then nextAt = ready end
+      end
+    end
+  end
+  for id in pairs(told) do -- entries of cooldowns that are gone
+    local key, g = id:match("^(.*):([^:]+)$")
+    local c = key and d[key]
+    if not (type(c) == "table" and c.cds and (c.cds[g] or c.cds[tonumber(g) or 0])) then told[id] = nil end
+  end
+  if nextAt and C_Timer and C_Timer.NewTimer then
+    if cdAlertTimer then cdAlertTimer:Cancel() end
+    cdAlertTimer = C_Timer.NewTimer(math.min(nextAt - now + 1, 86400), cdAlert)
+  end
+end
+IB.CdAlert = cdAlert
 add({ key = "profcd", label = N"Profession cooldowns", icon = "Interface\\Icons\\INV_Fabric_Moonrag_01", tick = true,
   text = function()
     local ready, all = 0, 0
     for _, c in pairs(cdDB() or {}) do
-      for _, r in pairs(type(c) == "table" and c.cds or {}) do all = all + 1; if cdLeft(r) <= 0 then ready = ready + 1 end end
+      for g, r in pairs(type(c) == "table" and c.cds or {}) do
+        if not cdOff(g) then all = all + 1; if cdLeft(r) <= 0 then ready = ready + 1 end end
+      end
     end
     if all == 0 then return grey("-") end
     return fmt("%s%d|r/%d", ready > 0 and "|cff40ff60" or "|cffffffff", ready, all)
@@ -333,21 +547,25 @@ add({ key = "profcd", label = N"Profession cooldowns", icon = "Interface\\Icons\
     local rows = {}
     for _, c in pairs(cdDB() or {}) do
       if type(c) == "table" then
-        for g, r in pairs(c.cds or {}) do rows[#rows + 1] = { c, g, cdLeft(r) } end
+        for g, r in pairs(c.cds or {}) do if not cdOff(g) then rows[#rows + 1] = { c, g, cdLeft(r) } end end
       end
     end
-    if #rows == 0 then tt:AddLine(L["No profession cooldowns yet - they are noted when a character crafts one or logs in."], 1, 1, 1, true); return end
+    if #rows == 0 then tt:AddLine(L["No profession cooldowns yet - they are noted when a character crafts one or logs in."], 1, 1, 1, true) end
     table.sort(rows, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return tostring(a[1].name) < tostring(b[1].name) end)
     for _, x in ipairs(rows) do
       local cc = RAID_CLASS_COLORS and x[1].class and RAID_CLASS_COLORS[x[1].class]
-      tt:AddDoubleLine((x[1].name or "?") .. "  " .. grey(cdName(x[2])), cdTime(x[3]), cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 1, 1, 1)
+      tt:AddDoubleLine((x[1].name or "?") .. "  " .. grey(cdName(x[2], x[1])), cdTime(x[3]), cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 1, 1, 1)
     end
-  end })
+  end,
+  clickText = N"Click: choose which cooldowns to track", click = function(c) FLT.CraftCdMenu(c) end })
 
 local HEARTH = 6948
 local function hearthLeft()
   local start, dur = call(C_Container and C_Container.GetItemCooldown or GetItemCooldown, HEARTH)
-  if start and dur and dur > 1.5 and start > 0 then return start + dur - (GetTime and GetTime() or 0) end
+  local up = GetTime and GetTime() or 0
+  if not (readableCooldownNumber(start) and readableCooldownNumber(dur)) then return end
+  start = realStart(start, up)
+  if dur > 1.5 and start ~= 0 then return start + dur - up end
 end
 add({ key = "hearth", label = N"Hearthstone", icon = "Interface\\Icons\\INV_Misc_Rune_01", tick = true, secureItem = HEARTH,
   events = { "HEARTHSTONE_BOUND", "BAG_UPDATE_COOLDOWN" },
@@ -501,6 +719,81 @@ add({ key = "mail", label = N"New mail", icon = "Interface\\Icons\\INV_Letter_01
     for _, s in ipairs({ call(GetLatestThreeSenders) }) do if s then tt:AddLine(s, 1, 1, 1) end end
   end })
 
+-- Tarnished Undermine Reals (6.11.0, Reals.lua): how many you have; the tooltip adds today's loot and the wishlist rewards you save
+-- for; a click opens Pix Xizzix's rewards in the Armory
+add({ key = "reals", label = N"Tarnished Undermine Reals", icon = "Interface\\Icons\\INV_Misc_Coin_18", events = { "BAG_UPDATE_DELAYED" },
+  text = function() local RL = FLT.Reals; return RL and tostring(RL.Count()) or grey("-") end,
+  iconFn = function() return itemInstant and FLT.Reals and select(5, itemInstant(FLT.Reals.ITEM)) end,
+  tip = function(tt)
+    local RL = FLT.Reals
+    if not RL then return end
+    local have = RL.Count()
+    tt:AddLine(L["Tarnished Undermine Reals"], 1, 1, 1)
+    tt:AddDoubleLine(L["In bags and bank"], have, 0.8, 0.8, 0.8, 1, 0.82, 0.2)
+    tt:AddDoubleLine(L["Looted today"], RL.Today(), 0.8, 0.8, 0.8, 1, 1, 1)
+    local first = true
+    for _, it in ipairs(RL.Faction().i) do
+      if FLT.IsOnWishlist and FLT.IsOnWishlist(it[1]) then
+        if first then tt:AddLine(" "); tt:AddLine(L["On your wishlist"], 1, 0.82, 0.2); first = false end
+        local cost = RL.Cost(it[1])
+        local ok = cost and have >= cost
+        tt:AddDoubleLine(call(C_Item and C_Item.GetItemNameByID or GetItemInfo, it[1]) or it[2], cost and (have .. " / " .. cost) or "?",
+          1, 1, 1, ok and 0.4 or 1, ok and 0.87 or 0.82, ok and 0.4 or 0.5)
+      end
+    end
+    tt:AddLine(" "); tt:AddLine(L["Click: Pix Xizzix's rewards in the Armory"], 0.8, 0.8, 0.8)
+  end,
+  click = function()
+    if inCombat() then return end
+    FLT:OpenPanel("armory")
+    if FLT.UI.ArmoryReals then FLT.UI.ArmoryReals() end
+  end })
+
+-- Gear sets (6.11.0-beta16, user 07.12.2026: "im info-panel braeuchten wir dann die moeglichkeit das gear auszuwaehlen und direkt
+-- anzulegen"): shows the set that is worn; a click lists the sets of Armory > Gear Sets, picking one puts it on
+add({ key = "gearsets", label = N"Gear Sets", icon = "Interface\\Icons\\INV_Chest_Chain_04", events = { "PLAYER_EQUIPMENT_CHANGED" },
+  text = function()
+    local GV = FLT.GearValue
+    local set = GV and GV.WornSet and GV.WornSet()
+    return set and set.name or grey(L["Gear Sets"])
+  end,
+  -- the worn set's own icon (beta17, user 07.12.2026)
+  iconFn = function()
+    local GV = FLT.GearValue
+    local set = GV and GV.WornSet and GV.WornSet()
+    return set and GV.SetIcon(set) or nil
+  end,
+  tip = function(tt)
+    tt:AddLine(L["Gear Sets"], 1, 1, 1)
+    tt:AddLine(L["Click: pick one of your gear sets and put it on. Make them in Armory > Gear Sets."], 0.8, 0.8, 0.8, true)
+  end,
+  click = function(c)
+    local GV = FLT.GearValue
+    if not (GV and GV.Sets and UI.OpenDropDown) then return end
+    local sets, opts, cur = GV.Sets(), {}, nil
+    local on = GV.WornSet and GV.WornSet()
+    local specOf = {}
+    for _, p in ipairs(GV.SetPairs and GV.SetPairs() or {}) do specOf[p.set] = GV.NoClass and GV.NoClass(p.label) or p.label end
+    for i, set in ipairs(sets) do
+      -- each with its icon and, in grey, its spec (beta34, user 07.12.2026)
+      opts[#opts + 1] = { key = i, label = "|T" .. tostring(GV.SetIcon(set)) .. ":16:16:0:0:64:64:5:59:5:59|t " .. set.name
+        .. (specOf[set] and ("  |cff9a9a9a(" .. specOf[set] .. ")|r") or "") }
+      if set == on then cur = i end
+    end
+    opts[#opts + 1] = { key = "open", label = "|cffd9a63a" .. L["Edit gear sets..."] .. "|r" }
+    UI.OpenDropDown(c, opts, cur, function(k)
+      if k == "open" then FLT:OpenPanel("armory"); if FLT.UI.ArmoryGearSets then FLT.UI.ArmoryGearSets() end return end
+      local set = sets[k]
+      if not set then return end
+      local missing, stuck = GV.EquipSet(set)
+      if stuck == "combat" then FLT.Msg(L["You cannot change gear sets in combat."])
+      else
+        if missing and missing > 0 then FLT.Msg(string.format(L["%d item(s) of the set are not in your bags."], missing)) end
+        if type(stuck) == "number" and stuck > 0 then FLT.Msg(string.format(L["%d item(s) could not be taken off: your bags are full."], stuck)) end
+      end
+    end, 260)
+  end })
+
 add({ key = "spec", label = N"Spec for the Value", icon = "Interface\\Icons\\INV_Misc_Gear_01", events = { "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE" },
   text = function() local GV = FLT.GearValue; local s = GV and call(GV.DisplayName or GV.SpecName); return s and (GV.DisplayName and s or L[s]) or grey("-") end,
   tip = function(tt) tt:AddLine(L["The stat weights of this spec are used for the upgrades here, in tooltips, bags and loot rolls. \"Active spec\" follows your talents. \"Edit custom weights...\" sets your own weights."], 0.8, 0.8, 0.8, true) end,
@@ -535,6 +828,14 @@ add({ key = "games", label = N"Guild Games", icon = "Interface\\Buttons\\UI-Grou
 -- zugriff"; menu "Addon tabs" with its own list to the right). Keys "tab:<panel key>"; made from UI.panels on first use.
 local TAB_GLYPH = { settings = 7, armory = 0, dungeons = 1, professions = 2, qol = 3, talents = 4, books = 5, pets = 6 } -- Assets/tab_icons (MainFrame.lua)
 local TABS = {}
+-- the Professions tab's tooltip: your professions in green with skill / current cap, e.g. "Herbalism  158 / 225" (6.6.0-beta12, user
+-- 30.11.: "die eigenen professions in gruen ... also die aktuell max. erlernbare stufe"); read from the client when hovered
+local function profTip(tt)
+  for _, r in ipairs(FLT.MyProfessions and FLT.MyProfessions() or {}) do -- (Characters.lua)
+    tt:AddDoubleLine(r[1], (r[3] and r[3] > 0) and (r[2] .. " / " .. r[3]) or tostring(r[2]), 0.3, 1, 0.3, 0.3, 1, 0.3)
+  end
+end
+IB._profTip = profTip -- (tests)
 local function tabElements()
   if #TABS > 0 or not (UI and UI.panels) then return TABS end
   for _, spec in ipairs(UI.panels) do
@@ -544,6 +845,7 @@ local function tabElements()
       icon = gi and (UI.ASSET_ROOT .. "tab_icons") or spec.icon or "Interface\\Icons\\INV_Misc_QuestionMark",
       coords = gi and { (gi % 4) * 0.25, (gi % 4) * 0.25 + 0.25, math.floor(gi / 4) * 0.5, math.floor(gi / 4) * 0.5 + 0.5 },
       text = function() return L[spec.label] end,
+      tip = pk == "professions" and profTip or nil,
       click = function() togglePanel(pk) end }
     TABS[#TABS + 1] = key
   end
@@ -619,7 +921,7 @@ local function tipFor(cell)
   GameTooltip:SetOwner(cell, bottom() and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
   GameTooltip:AddLine(L[e.label], 1, 0.82, 0)
   if e.tip then e.tip(GameTooltip) end
-  if e.click then GameTooltip:AddLine(L["Click: open"], 0.6, 0.6, 0.6) end
+  if e.click then GameTooltip:AddLine(e.clickText and L[e.clickText] or L["Click: open"], 0.6, 0.6, 0.6) end
   GameTooltip:AddLine(L["Right-click: elements and pin"], 0.6, 0.6, 0.6)
   GameTooltip:AddLine(L["Drag: change the order"], 0.6, 0.6, 0.6)
   GameTooltip:AddLine(L["Shift-drag: move the bar"], 0.6, 0.6, 0.6)

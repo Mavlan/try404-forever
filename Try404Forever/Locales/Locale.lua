@@ -91,7 +91,7 @@ local N = function(s) return s end
 local WINGS = {}
 for _, n in ipairs({ N"Scarlet Monastery: Graveyard", N"Scarlet Monastery: Library", N"Scarlet Monastery: Armory",
   N"Scarlet Monastery: Cathedral", N"Dire Maul: East", N"Dire Maul: North", N"Dire Maul: West",
-  N"Lower Blackrock Spire", N"Upper Blackrock Spire" }) do WINGS[n] = true end
+  N"Lower Blackrock Spire", N"Upper Blackrock Spire", N"Stratholme: Living", N"Stratholme: Undead" }) do WINGS[n] = true end
 function FLT.DungeonName(name)
   if not names or type(name) ~= "string" then return name end
   local c = dungeonCache[name]
@@ -99,7 +99,7 @@ function FLT.DungeonName(name)
   -- Several named wings share one instance ID, whose game map name omits the wing.
   -- Preserve the complete localized wing name without changing the English lookup key.
   local isWing = name:match("^Scarlet Monastery:") or name:match("^Dire Maul:")
-      or name == "Lower Blackrock Spire" or name == "Upper Blackrock Spire"
+      or name:match("^Stratholme:") or name == "Lower Blackrock Spire" or name == "Upper Blackrock Spire"
   if isWing and names[name] then dungeonCache[name] = names[name]; return names[name] end
   if WINGS[name] and active and active[name] then dungeonCache[name] = active[name]; return active[name] end
   local m = FLT.DUNGEON_MAPS and FLT.DUNGEON_MAPS[name]

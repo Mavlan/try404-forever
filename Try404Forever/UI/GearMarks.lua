@@ -6,7 +6,7 @@ local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -
 -- Gear marks (5.6.5, user 18.10.): small signs from the Gear Planner on the game's own frames.
 -- - Loot roll window (Need / Greed): a gold star on the item when it is on the wishlist, a green arrow up when it
 --   is an upgrade (no % - the tooltip has it; one star / arrow only, so the window does not look crowded).
--- - Bags: a green arrow up on items that are an upgrade you can wear now (the game's bags and Baganator).
+-- - Bags: a green arrow up on items that are an upgrade you can wear now (the game's bags, Baganator and Bagnon).
 -- - Quest rewards: a green arrow on upgrades among the rewards / choices (5.6.6); a gold coin on the choice with the
 --   best sell price (6.0.3, switch questSellCoin).
 -- Both follow the Quality of Life switch "Gear Value" (on by default, user 16.10.).
@@ -22,7 +22,9 @@ local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\Try404Foreve
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
-local function on() return FLT.QoL and FLT.QoL.Get("gearValue") and FLT.GearValue end
+-- 6.7.0-beta6 (user 01.12.: "die items in den taschen sollten nicht mit einem pfeil versehen werden, ausschliesslich im gearplanner"): no
+-- marks while the Gear Planner plans for another character (FLT.Who) - they would be for him
+local function on() return FLT.QoL and FLT.QoL.Get("gearValue") and FLT.GearValue and not (FLT.Who and FLT.Who.Active and FLT.Who.Active()) end
 
 local function itemID(link) return link and tonumber(link:match("item:(%d+)")) end
 
@@ -61,16 +63,43 @@ local function isUpgrade(id, nowOnly, link)
     if minLevel and UnitLevel and minLevel > UnitLevel("player") then return false end
   end
   local kind = FLT.GearValue.Change(id, link)
-  if kind ~= "up" and kind ~= "new" then return false end
-  return true, FLT.QoL.Get("arrowTiers") and lighterArmor(loc, cid, sub) or false
+  if kind ~= "up" and kind ~= "new" then
+    -- no upgrade for the spec in use, but for another spec of a gear set (6.11.0-beta7, user 06.12.2026: "aufwertung fuer den second
+    -- spec ... dann blauer pfeil"): 2nd value "spec" = the blue arrow
+    if FLT.GearValue.OtherUp and FLT.GearValue.OtherUp(id, link) then return true, "spec" end
+    return false
+  end
+  local lighter = FLT.QoL.Get("arrowTiers") and lighterArmor(loc, cid, sub) or false
+  -- beta20 (user 07.12.2026: "bitte gruen und blau anzeigen wenn es fuer beide specs besser ist ... rechts daneben den blauen"):
+  -- an upgrade for the spec in use AND for another spec of a gear set - "both" / "ybot" (yellow + blue) = one picture, two arrows
+  if FLT.GearValue.OtherUp and FLT.GearValue.OtherUp(id, link) then return true, lighter and "ybot" or "both" end
+  return true, lighter
 end
-local function arrowFile(lighter) return lighter and "icon_arrow_up_yellow" or "icon_arrow_up" end
+local ARROW = { spec = "icon_arrow_up_blue", both = "icon_arrow_up_both", ybot = "icon_arrow_up_yellow_both" }
+local function arrowFile(lighter) return ARROW[lighter] or (lighter and "icon_arrow_up_yellow") or "icon_arrow_up" end
+-- sets a mark's arrow picture; the two-arrow pictures are twice as wide (h = the mark's height)
+local function setArrow(t, lighter, h)
+  local f = arrowFile(lighter)
+  if t.ofaFile == f then return end
+  t.ofaFile = f; FLT.SetTex(t, ASSET .. f)
+  local wide = (lighter == "both" or lighter == "ybot") and true or false
+  if wide ~= (t.ofaWide or false) and t.SetWidth then t.ofaWide = wide; t:SetWidth(h * (wide and 2 or 1)) end
+end
 -- the arrow texture of a mark, green or yellow
 local function upMark(parent, size, point, x, y, up, lighter)
   local t = mark(parent, "ofaUp", "icon_arrow_up", size, point, x, y)
-  if up and t.ofaFile ~= arrowFile(lighter) then t.ofaFile = arrowFile(lighter); FLT.SetTex(t, ASSET .. t.ofaFile) end
+  if up then setArrow(t, lighter, size) end
   t:SetShown(up and true or false)
   return t
+end
+
+-- beta19 (user 07.12.2026: "wenn ein item in einem set gespeichert ist, sollte das in der tasche auch mit einem symbol verdeutlicht
+-- werden ... gelb"): a small yellow shield at the bottom left of a bag item that is part of one of the player's gear sets (the
+-- place the game's own equipment manager uses; our arrow is top left, the stack count bottom right)
+local function inSet(link) local GV = FLT.GearValue; return (link and GV and GV.InSet and GV.InSet(link)) and true or false end
+local function setMark(b, link)
+  local show = inSet(link)
+  if show or b.ofaSet then mark(b, "ofaSet", "icon_set_mark", 13, "BOTTOMLEFT", 1, 1):SetShown(show) end
 end
 
 -- Our own item lists (6.2.10, user 16.11.: Dungeons & Raids boss loot and quest rewards): a green arrow at the top
@@ -104,7 +133,7 @@ function GM.IconArrow(icon, id)
     row.ofaUp = t
   end
   local t = row.ofaUp
-  if up and t.ofaFile ~= arrowFile(lighter) then t.ofaFile = arrowFile(lighter); FLT.SetTex(t, ASSET .. t.ofaFile) end
+  if up then setArrow(t, lighter, 16) end
   t:SetShown(up and true or false)
 end
 
@@ -151,13 +180,15 @@ local function markBag(frame)
   if not (frame and frame:IsShown()) then return end
   local active = on()
   for _, b in ipairs(buttonsOf(frame)) do
-    local up, lighter = false, false
-    if active and b:IsShown() then
+    local up, lighter, link = false, false, nil
+    if b:IsShown() then
       local bag = b.GetBagID and b:GetBagID() or frame:GetID()
       local slot = b:GetID()
-      up, lighter = isUpgrade(getContainerItemID and getContainerItemID(bag, slot), true, getContainerItemLink and getContainerItemLink(bag, slot))
+      link = getContainerItemLink and FLT.Str(getContainerItemLink(bag, slot))
+      if active then up, lighter = isUpgrade(getContainerItemID and getContainerItemID(bag, slot), true, link) end
     end
     if up or b.ofaUp then upMark(b, 15, "TOPLEFT", 1, -1, up, lighter) end
+    setMark(b, link)
   end
 end
 local function bagFrames()
@@ -184,14 +215,40 @@ local function hookBaganator()
     -- with the link: random suffix items ("of the Owl") have their stats only in the link (user 09.11.: an upgrade with
     -- 12 % in the tooltip had no arrow in Baganator)
     local up, lighter = isUpgrade(id, true, details.itemLink)
-    if up and type(t) == "table" and t.SetTexture and t.ofaFile ~= arrowFile(lighter) then
-      t.ofaFile = arrowFile(lighter); FLT.SetTex(t, ASSET .. t.ofaFile)
-    end
+    if up and type(t) == "table" and t.SetTexture then setArrow(t, lighter, 15) end
     return up
   end, function(button)
     local t = button:CreateTexture(nil, "OVERLAY"); t:SetSize(15, 15); FLT.SetTex(t, ASSET .. "icon_arrow_up")
     return t
   end, { corner = "top_left", priority = 1 })
+  pcall(api.RegisterCornerWidget, L["OneForAll: gear set"], "oneforall_gearset", function(_, details)
+    return inSet(details and FLT.Str(details.itemLink))
+  end, function(button)
+    local t = button:CreateTexture(nil, "OVERLAY"); t:SetSize(13, 13); FLT.SetTex(t, ASSET .. "icon_set_mark")
+    return t
+  end, { corner = "bottom_left", priority = 1 })
+end
+
+-- Bagnon (6.5.0, user 30.11.: "da funktionieren die pfeile nicht in der übersicht"): its item buttons are its own class
+-- (Bagnon.Item, shared core BagBrother); every button runs :UpdateUpgradeIcon() on each update, on gear changes and again
+-- while item data is missing - our arrow goes on right after it, the same arrow as in the game's bags. Only a run-time
+-- hook on the other addon's class (nothing of Bagnon is shipped). Items of other characters / a closed bank (cached) get none.
+local bagnonSeen = setmetatable({}, { __mode = "k" }) -- buttons marked so far, for GM.Refresh
+local function markBagnon(b)
+  if type(b) ~= "table" or not b.CreateTexture then return end
+  bagnonSeen[b] = true
+  local info, up, lighter = b.info, false, false
+  local mine = type(info) == "table" and info.itemID and not (b.IsCached and b:IsCached())
+  if mine and on() then up, lighter = isUpgrade(info.itemID, true, FLT.Str(info.hyperlink)) end
+  if up or b.ofaUp then upMark(b, 15, "TOPLEFT", 1, -1, up, lighter) end
+  setMark(b, mine and FLT.Str(info.hyperlink) or nil)
+end
+local bagnon
+local function hookBagnon()
+  local item = type(Bagnon) == "table" and type(Bagnon.Item) == "table" and Bagnon.Item
+  if bagnon or not (item and type(item.UpdateUpgradeIcon) == "function") then return end
+  bagnon = true
+  hooksecurefunc(item, "UpdateUpgradeIcon", markBagnon)
 end
 
 -- the game re-uses item buttons for other bags: mark again whenever a bag frame updates
@@ -293,6 +350,7 @@ ev:SetScript("OnEvent", function(self, event)
       f:HookScript("OnShow", markBag)
     end
     hookBaganator()
+    hookBagnon()
     if QuestInfo_Display then hooksecurefunc("QuestInfo_Display", markQuest) end
     -- worn gear or item data changed: the visible bags again (debounced)
     self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED"); self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -307,6 +365,7 @@ end)
 -- other weights (spec picked in the Gear Planner): bags and Baganator again
 function GM.Refresh()
   GM.RefreshBags()
+  for b in pairs(bagnonSeen) do if b:IsVisible() then markBagnon(b) end end
   if baganator and baganator.RequestItemButtonsRefresh then pcall(baganator.RequestItemButtonsRefresh) end
 end
 if FLT.QoL and FLT.QoL.On then FLT.QoL.On("arrowTiers", function() GM.Refresh() end) end
@@ -315,8 +374,9 @@ if FLT.QoL and FLT.QoL.On then FLT.QoL.On("arrowTiers", function() GM.Refresh() 
 local TEST_ID = 999999
 -- an example: a wishlist item, else an upgrade from the planner's data, else the worn chest
 local function exampleItem()
-  if type(OneForAllCharDB) == "table" and OneForAllCharDB.wishlist then
-    for id in pairs(OneForAllCharDB.wishlist) do return id end
+  local wl = (FLT.Wishlist and FLT.Wishlist()) or (type(OneForAllCharDB) == "table" and OneForAllCharDB.wishlist) -- (6.7.0-beta5: FLT.Wishlist)
+  if wl then
+    for id in pairs(wl) do return id end
   end
   local idx = FLT.GearIndex and FLT.GearIndex() or {}
   for i = 1, math.min(#idx, 3000) do

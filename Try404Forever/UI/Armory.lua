@@ -69,7 +69,10 @@ local RANK_COLOR = { [3] = {0.85, 0.85, 0.85}, [4] = {0.30, 0.85, 0.30}, [5] = {
 local function _words() return N"Cloth", N"Leather", N"Mail", N"Plate", N"Sword", N"Mace", N"Fist Weapon", N"Dagger", N"Axe", N"Shield",
   N"Polearm", N"Staff", N"Bow", N"Crossbow", N"Gun", N"Head", N"Neck", N"Shoulder", N"Back", N"Chest", N"Wrist", N"Hands", N"Waist",
   N"Legs", N"Feet", N"Finger", N"Trinket", N"Main Hand", N"One-Hand", N"Two-Hand", N"Off Hand", N"Ranged", N"Tabard",
-  N"Held In Off-hand", N"Recipe", N"Item", N"Back (slot)" end
+  N"Held In Off-hand", N"Recipe", N"Item", N"Back (slot)",
+  -- the versions of Dungeon Set 2 (6.7.0-beta22)
+  N"Balance", N"Restoration", N"Feral DPS", N"Feral Tank", N"Melee DPS", N"Protection", N"Retribution", N"Holy", N"Healer",
+  N"Shadow", N"Elemental", N"Enhancement DPS" end
 local KINDS = { { key = "all", label = N"All" }, { key = "gear", label = N"Gear" }, { key = "recipe", label = N"Recipes" }, { key = "other", label = N"Other" } }
 
 -- Saved choices (per character): class filter, hide unreleased sets, item kind.
@@ -188,7 +191,7 @@ end
 local function textOf(a, b, c) if a and not tonumber(a) then return a end if b and not tonumber(b) then return b end return c end
 local pats -- { name, gray bonus, active bonus }, made once
 local function clientSet(s)
-  if not (FLT.ClientTexts and FLT.ClientTexts()) then return nil end
+  if not s.foreverDungeonSet2 and not (FLT.ClientTexts and FLT.ClientTexts()) then return nil end
   local c = setLoc[s.id]; if c then return c end
   local TI = type(C_TooltipInfo) == "table" and C_TooltipInfo.GetItemByID
   if type(TI) ~= "function" or type(ITEM_SET_NAME) ~= "string" or not s.i[1] then return nil end
@@ -198,27 +201,45 @@ local function clientSet(s)
   if not pn then return nil end
   local ok, data = pcall(TI, s.i[1][1])
   if not (ok and type(data) == "table" and type(data.lines) == "table") then return nil end
-  local name, b = nil, {}
+  local name, b, liveBonuses = nil, {}, {}
   for _, line in ipairs(data.lines) do
     local t = (FLT.Str(line.leftText) or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     if not name then name = textOf(t:match(pn)) end
     local x = pg and textOf(t:match(pg))
     if not x and pa then x = textOf(t:match(pa)) end
-    if x then b[#b + 1] = x end
+    if x then
+      b[#b + 1] = x
+      liveBonuses[#liveBonuses + 1] = {tonumber(t:match("%((%d+)%)")) or (#liveBonuses + 2), x}
+    end
   end
   if not name then -- not loaded yet: ask for it, the Armory redraws when it arrives
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, s.i[1][1]) end
     return nil
   end
-  c = { n = name, b = (#b == #(s.b or {})) and b or nil }
+  if s.foreverDungeonSet2 and #liveBonuses == 0 then return nil end
+  c = { n = name, b = (#b == #(s.b or {})) and b or nil, liveBonuses = liveBonuses }
   setLoc[s.id] = c
   return c
+end
+local roles = {
+  all = {"All specs", "所有专精", "所有專精"}, healing = {"Holy / Discipline", "神圣 / 戒律", "神聖 / 戒律"},
+  shadow = {"Shadow", "暗影", "暗影"}, balance = {"Balance", "平衡", "平衡"},
+  feral = {"Feral damage", "野性输出", "野性輸出"}, tank = {"Feral tank", "野性坦克", "野性坦克"},
+  restoration = {"Restoration", "恢复", "恢復"}, damage = {"Arms / Fury", "武器 / 狂怒", "武器 / 狂怒"},
+  protection = {"Protection", "防护", "防護"}, holy = {"Holy", "神圣", "神聖"},
+  retribution = {"Retribution", "惩戒", "懲戒"}, elemental = {"Elemental", "元素", "元素"},
+  enhancement = {"Enhancement", "增强", "增強"},
+}
+local function choice(en, cn, tw)
+  local lang = FLT.Language and FLT.Language()
+  return lang == "zhCN" and cn or lang == "zhTW" and tw or en
 end
 local function setName(s)
   local c = clientSet(s)
   local localized = FLT.Name and FLT.Name(s.n) or s.n
-  if c and c.n and (c.n:find("[\128-\255]") or localized == s.n) then return c.n end
-  return localized
+  if c and c.n and (c.n:find("[\128-\255]") or localized == s.n) then localized = c.n end
+  local r = s.role and roles[s.role]
+  return r and (localized .. " (" .. choice(r[1], r[2], r[3]) .. ")") or localized
 end
 -- Keep the English keys for filtering and navigation; translate only the displayed label.
 local function sectionText(raw)
@@ -234,6 +255,8 @@ local function sourceText(src)
   if type(src) ~= "string" then return src end
   local prof = src:match("^Crafted: (.+)$")
   if prof then return string.format(L["Crafted: %s"], L[prof]) end
+  local pvp = src:match("^PvP: (.+)$") -- (6.7.0-beta22: the PvP sets are in WoW Forever; the tab's label)
+  if pvp then return string.format(L["PvP: %s"], L[pvp]) end
   local q = src:match("^Quest: (.+)$")
   if q then
     local who, place = q:match("^(.-) %((.-)%)$")
@@ -316,28 +339,6 @@ end
 local function createQuestView(body)
   local view = CreateFrame("Frame", nil, body); view:SetAllPoints(); view:Hide()
   local data = FLT.SPECIAL_QUESTS or { chains = {}, quests = {} }
-  -- Add quest-based access chains from the dungeon data without changing the generated special-quest database.
-  local allChains = {}
-  for _, c in ipairs(data.chains or {}) do allChains[#allChains + 1] = c end
-  local accessDungeons = { "Onyxia's Lair", "Scholomance", "Upper Blackrock Spire", "Blackrock Depths", "Maraudon" }
-  for _, dungeon in ipairs(accessDungeons) do
-    for _, key in ipairs((FLT.DUNGEON_KEYS and FLT.DUNGEON_KEYS[dungeon]) or {}) do
-      for _, side in ipairs({ "A", "H" }) do
-        local steps, ids, minLevel = {}, {}, nil
-        for _, step in ipairs(key.steps or {}) do
-          if step.quest and (not step.faction or step.faction == (side == "A" and "Alliance" or "Horde")) then
-            ids[#ids + 1] = step.quest
-            steps[step.quest] = step
-            if step.requires and (not minLevel or step.requires < minLevel) then minLevel = step.requires end
-          end
-        end
-        if #ids > 0 then
-          allChains[#allChains + 1] = { n = dungeon, side = side, lv = minLevel or 1, q = table.concat(ids, "/"),
-            r = key.item and tostring(key.item) or "", access = true, accessSteps = steps }
-        end
-      end
-    end
-  end
   local LIST_W, ROW_W, DW = 262, 258, 452
   local left = CreateFrame("Frame", nil, view); left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(300)
   UI.Column(left, 4)
@@ -349,16 +350,6 @@ local function createQuestView(body)
   UI.AutoHideScrollBar(dsf)
 
   local function quest(id, c)
-    local step = c and c.accessSteps and c.accessSteps[id]
-    if step then
-      local lang = FLT.Language and FLT.Language() or "enUS"
-      local texts = FLT.Try404AttunementTexts and FLT.Try404AttunementTexts[lang]
-      local translated = texts and texts[id]
-      local m = step.map or {}
-      return { id = id, name = step.name, displayName = translated and translated[1], lv = step.requires,
-        giver = step.pickup, map = m.mapID, x = m.x, y = m.y, accessStep = step,
-        objective = translated and translated[2] or step.objective }
-    end
     local s = data.quests[id]; if not s then return nil end
     local name, lv, giver, map, x, y = strsplit("|", s)
     local at = c and c.at and c.at[id] -- this chain starts the quest somewhere else (the other faction's half of the map)
@@ -366,7 +357,7 @@ local function createQuestView(body)
     return { id = id, name = name, lv = tonumber(lv), giver = giver ~= "" and giver or nil, map = tonumber(map), x = tonumber(x), y = tonumber(y) }
   end
   local function ids(str) local t = {} for v in tostring(str or ""):gmatch("%d+") do t[#t + 1] = tonumber(v) end return t end
-  local function title(c) if c.access and FLT.DungeonName then return FLT.DungeonName(c.n) end return type(c.n) == "number" and itemName(c.n) or (FLT.Name and FLT.Name(c.n) or c.n) end
+  local function title(c) return type(c.n) == "number" and itemName(c.n) or (FLT.Name and FLT.Name(c.n) or c.n) end
   local function mine(c) return not c.cls or c.cls == playerClass() end
   local function doneCount(c)
     local n, all = 0, ids(c.q)
@@ -454,7 +445,6 @@ local function createQuestView(body)
     local done, total = doneCount(c)
     dTitle:SetText(title(c))
     local bits = { string.format(L["Level %d"], c.lv or 1) }
-    if c.access then bits[#bits + 1] = L["Dungeon access"] end
     if c.side then bits[#bits + 1] = c.side == "A" and L["Alliance"] or L["Horde"] end
     if c.cls then bits[#bits + 1] = className(c.cls) end
     bits[#bits + 1] = string.format(L["%d / %d quests done"], done, total)
@@ -480,7 +470,7 @@ local function createQuestView(body)
         local inLog, ready = false, false
         if not isDone and logInfo then inLog, ready = logInfo({ id = id, name = q.name }) end
         r.num:SetText(i)
-        r.name:SetText(q.displayName or (FLT.Name and FLT.Name(q.name) or q.name))
+        r.name:SetText(FLT.Name and FLT.Name(q.name) or q.name)
         if isDone or inLog then r.name:SetTextColor(FLT.SkinC(0.25, 1, 0.35)) else r.name:SetTextColor(FLT.SkinC(unpack(TEXT))) end
         r.card:SetFill(isDone and 0.10 or 0.060, isDone and 0.34 or 0.062, isDone and 0.12 or 0.074, isDone and 0.42 or 0.97)
         if isDone then r.state:SetText(L["Done"]); r.state:SetTextColor(FLT.TextC(0.40, 0.94, 0.50))
@@ -488,14 +478,13 @@ local function createQuestView(body)
         elseif inLog then r.state:SetText(L["In log"]); r.state:SetTextColor(FLT.TextC(1, 0.82, 0.20))
         else r.state:SetText("") end
         local zone = zoneName(q.map)
-        local who = q.giver and ((q.accessStep and FLT.PlaceText and FLT.PlaceText(q.giver)) or (FLT.Name and FLT.Name(q.giver)) or q.giver) or "?"
+        local who = q.giver and ((FLT.Name and FLT.Name(q.giver)) or q.giver) or "?"
         r.sub:SetText(who .. (zone and ("  ·  " .. zone .. (q.x and string.format(" (%.1f, %.1f)", q.x, q.y) or "")) or ""))
-        local e = not q.accessStep and data.ends and data.ends[id]
+        local e = data.ends and data.ends[id]
         local eName, eMap, eX, eY
         if e then eName, eMap, eX, eY = strsplit("|", e); eMap, eX, eY = tonumber(eMap), tonumber(eX), tonumber(eY) end
-        if q.accessStep then eName = q.accessStep.turnin end
         local eZone = zoneName(eMap)
-        local eWho = eName and ((q.accessStep and FLT.PlaceText and FLT.PlaceText(eName)) or (FLT.Name and FLT.Name(eName)) or eName) or "?"
+        local eWho = eName and ((FLT.Name and FLT.Name(eName)) or eName) or "?"
         local function place(l, nm, zn, mp, x, yy)
           l.text:SetText(nm .. (zn and ("  " .. FLT.DOT .. "  " .. zn .. (x and string.format(" (%.1f, %.1f)", x, yy) or "")) or ""))
           if mp and x then l.map:Show(); l.map:SetScript("OnClick", function() FLT:ShowOnMap({ mapID = mp, x = x, y = yy, zone = zn, name = nm }) end)
@@ -516,10 +505,9 @@ local function createQuestView(body)
         if open then
           place(r.lStart, who, zone, q.map, q.x, q.y)
           place(r.lEnd, eWho, eZone, eMap, eX, eY)
-          local inf = not q.accessStep and data.info and data.info[id]
+          local inf = data.info and data.info[id]
           local qlv, obj = "", ""
           if inf then qlv, obj = strsplit("|", inf, 2) end
-          if q.accessStep then qlv, obj = tostring(q.accessStep.level or ""), q.objective or "" end
           local lvTxt = tonumber(qlv) and string.format(L["Level %d"], tonumber(qlv)) or ""
           r.obj:SetText((obj and obj ~= "" and (FLT.Name and FLT.Name(obj) or obj) or "-") .. (lvTxt ~= "" and ("\n|cff9d9d9d" .. lvTxt .. "|r") or ""))
           h = 92 + math.max(14, r.obj:GetStringHeight() or 14) + 8
@@ -536,7 +524,7 @@ local function createQuestView(body)
   function view:Refresh(keepScroll)
     for _, r in ipairs(rows) do r:Hide() end
     local list = {}
-    for _, c in ipairs(allChains) do if sideOK(c) then list[#list + 1] = c end end
+    for _, c in ipairs(data.chains or {}) do if sideOK(c) then list[#list + 1] = c end end
     -- the chains for the own class first, then by level
     table.sort(list, function(a, b)
       local ma, mb = mine(a), mine(b)
@@ -556,7 +544,7 @@ local function createQuestView(body)
       r.name:SetTextColor(FLT.TextC(unpack(mine(c) and TEXT or DIM)))
       FLT.Desat(r.icon, not mine(c))
       local done, total = doneCount(c)
-      local sub = (c.access and (L["Dungeon access"] .. "  ·  ") or "") .. string.format(L["Level %d"], c.lv or 1)
+      local sub = string.format(L["Level %d"], c.lv or 1)
       if c.cls then sub = sub .. "  ·  " .. className(c.cls) end
       r.sub:SetText(sub .. "  ·  " .. (done >= total and ("|cff66dd66" .. L["Done"] .. "|r") or string.format("%d / %d", done, total)))
       r.card:SetSelected(c == sel)
@@ -888,12 +876,26 @@ local function createArmoryPanel(parent)
     for i, it in ipairs(s.i) do
       local r = pieceRow(i); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:Show(); y = y - 39
       r.it = it; r.itName = itemName(it[1], it[2])
+      if s.foreverDungeonSet2 then
+        local clientName = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(it[1])
+        if clientName then r.itName = clientName
+        elseif C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(it[1]) end
+      end
       setItemIcon(r.icon, it[1], it[5])
       r.name:SetText(r.itName); r.name:SetTextColor(qualityColor(it[4]))
       local src = it[6] and it[6][1]
       local srcText = (it[3] and SW(it[3]) or "") .. (it[7] and (", " .. L[it[7]]) or "")
       if src then srcText = srcText .. "  " .. FLT.DOT .. "  " .. sourceText(src)
       elseif s.st == 1 then srcText = srcText .. "  " .. FLT.DOT .. "  " .. L["source not known yet"] end
+      if s.foreverDungeonSet2 then
+        local slot = it[3]
+        local en, cn, tw
+        if slot == "Wrist" then en, cn, tw = "An Earnest Proposition", "诚挚的建议", "誠摯的建議"
+        elseif slot == "Waist" or slot == "Hands" then en, cn, tw = "Just Compensation", "小小的补偿", "小小的補償"
+        elseif slot == "Feet" or slot == "Legs" or slot == "Shoulder" then en, cn, tw = "Anthion's Parting Words", "告别安泰恩", "告別安泰恩"
+        else en, cn, tw = "Saving the Best for Last", "最后的奖赏", "最後的獎賞" end
+        srcText = (SW(slot) or slot) .. "  " .. FLT.DOT .. "  " .. choice(en, cn, tw)
+      end
       if it[6] and #it[6] > 1 then srcText = srcText .. string.format("  (+%d)", #it[6] - 1) end
       r.src:SetText(srcText)
       r.star:SetItem(it[1])
@@ -913,12 +915,13 @@ local function createArmoryPanel(parent)
     y = y - 8
     bonusTitle:ClearAllPoints(); bonusTitle:SetPoint("TOPLEFT", 2, y); y = y - 28
     for _, b in ipairs(bonusLines) do b:Hide() end
-    if #(s.b or {}) == 0 then
+    local cs = clientSet(s)
+    local displayBonuses = s.foreverDungeonSet2 and cs and cs.liveBonuses or s.b or {}
+    if #displayBonuses == 0 then
       local b = bonusLine(1); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 8, y); b:Show()
       b:SetText(L["Set bonuses are not known yet."]); b:SetTextColor(FLT.TextC(unpack(DIM))); y = y - 18
     end
-    local cs = clientSet(s)
-    for i, bonus in ipairs(s.b or {}) do
+    for i, bonus in ipairs(displayBonuses) do
       local b = bonusLine(i); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 8, y); b:Show()
       b:SetText(string.format(L["(%d) Set: %s"], bonus[1], (cs and cs.b and cs.b[i] and cs.b[i]:find("[\128-\255]")) and cs.b[i] or (FLT.Name and FLT.Name(bonus[2])) or bonus[2]))
       if equipped >= bonus[1] then b:SetTextColor(0.35, 0.90, 0.35) else b:SetTextColor(FLT.SkinC(unpack(DIM))) end
@@ -926,8 +929,15 @@ local function createArmoryPanel(parent)
     end
     y = y - 6
     dNote:ClearAllPoints(); dNote:SetPoint("TOPLEFT", 2, y)
-    dNote:SetText(L["Bonuses light up for the pieces you wear. Hover a piece for its tooltip, Shift-click to link it."])
-    y = y - 30
+    if s.foreverDungeonSet2 then
+      dNote:SetText(choice(
+        "Upgrade: Start with Mokvar (Horde, Orgrimmar) or Deliana (Alliance, Ironforge).\nWrist: An Earnest Proposition — T0 wrist, 15 samples and 20g.\nWaist and hands: Just Compensation — T0 waist and hands. Continue Mux's quests in Gadgetzan first; the distiller needs materials and 40g.\nFeet, legs and shoulders: Anthion's Parting Words — turn in all three T0 pieces after the Stratholme rescue and later quests.\nHead and chest: Saving the Best for Last — turn in both T0 pieces after the remaining chain. Choose the reward for your role at each exchange.",
+        "升级任务：部落找奥格瑞玛莫克瓦尔，联盟找铁炉堡德莉亚娜。\n护腕：诚挚的建议——T0护腕、15份样本和20金。\n腰带和手套：小小的补偿——交T0腰带和手套；先完成加基森莫克斯的后续任务，外膜蒸馏器需要材料和40金。\n鞋、腿和肩：告别安泰恩——完成斯坦索姆救人和后续任务，交这三件T0。\n头和胸：最后的奖赏——继续完成任务线后交两件T0。每次兑换时选择自己专精的奖励。",
+        "升級任務：部落找奧格瑪莫克瓦，聯盟找鐵爐堡德莉亞娜。\n護腕：誠摯的建議——T0護腕、15份樣本和20金。\n腰帶和手套：小小的補償——交T0腰帶和手套；先完成加基森莫克斯的後續任務，外膜蒸餾器需要材料和40金。\n鞋、腿和肩：告別安泰恩——完成斯坦索姆救人和後續任務，交這三件T0。\n頭和胸：最後的獎賞——繼續完成任務線後交兩件T0。每次兌換時選擇自己專精的獎勵。"))
+    else
+      dNote:SetText(L["Bonuses light up for the pieces you wear. Hover a piece for its tooltip, Shift-click to link it."])
+    end
+    y = y - math.max(30, (dNote:GetStringHeight() or 0) + 10)
     detail:SetHeight(-y)
   end
 
@@ -971,13 +981,15 @@ local function createArmoryPanel(parent)
     for _, h in ipairs(facHeads) do h:Hide() end
     local y, nr, nh, lastHead = -2, 0, 0, nil
     local list = {}
+    -- 6.11.0: Pix Xizzix's rewards for Tarnished Undermine Reals lead the list (Reals.lua; not on the PvP page)
+    if current ~= "pvp" and FLT.Reals then list[1] = FLT.Reals.Faction() end
     for _, f in ipairs(FLT.ARMORY_REPUTATION or {}) do if factionVisible(f) then list[#list + 1] = f end end
     local sel
     for _, f in ipairs(list) do if f.id == selectedFaction then sel = f end end
     sel = sel or list[1]
     if sel then selectedFaction = sel.id end
     for _, f in ipairs(list) do
-      local head = f.st == 0 and L["Not in Forever yet"] or L["Factions"]
+      local head = f.reals and L["Tokens"] or f.st == 0 and L["Not in Forever yet"] or L["Factions"]
       if head ~= lastHead then
         nh = nh + 1; local h = facHead(nh); h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, y); h:Show(); y = y - 24
         h.text:SetText(head); lastHead = head
@@ -985,10 +997,15 @@ local function createArmoryPanel(parent)
       nr = nr + 1
       local r = facRow(nr); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:Show(); y = y - 41
       r.f = f
+      if f.reals then
+        r.name:SetText(itemName(FLT.Reals.ITEM, "Tarnished Undermine Real")); r.name:SetTextColor(FLT.TextC(unpack(TEXT)))
+        r.sub:SetText(string.format(L["%s  ·  %d rewards"], string.format(L["You have %d"], FLT.Reals.Count()), #f.i))
+      else
       r.name:SetText(factionName(f, select(4, standing(f.id))))
       if f.st == 0 then r.name:SetTextColor(FLT.TextC(unpack(DIM))) else r.name:SetTextColor(FLT.TextC(unpack(TEXT))) end
       local stid = standing(f.id)
       r.sub:SetText(string.format(L["%s  ·  %d rewards"], standingLabel(stid), #f.i))
+      end
       r.card:SetSelected(f == sel)
     end
     rsf.child:SetHeight(math.max(1, -y))
@@ -1076,9 +1093,17 @@ local function createArmoryPanel(parent)
 
   renderFaction = function(f)
     lastFaction = f
-    local stid, val, max, cname = standing(f.id)
-    fTitle:SetText(factionName(f, cname))
-    if f.st == 0 then
+    -- a token vendor (Tarnished Undermine Reals, 6.11.0): how many you have in the place of the standing, the prices in the place of
+    -- the ranks (0 = not read at the merchant yet)
+    local reals = f.reals and FLT.Reals
+    local have = reals and reals.Count() or 0
+    local stid, val, max, cname
+    if not reals then stid, val, max, cname = standing(f.id) end
+    fTitle:SetText(reals and itemName(reals.ITEM, "Tarnished Undermine Real") or factionName(f, cname))
+    if reals then
+      fStanding:SetText(string.format(L["You have %d (bags and bank)"], have) .. "  " .. FLT.DOT .. "  " .. string.format(L["%d looted today"], reals.Today()))
+      fStanding:SetTextColor(FLT.TextC(unpack(TEXT)))
+    elseif f.st == 0 then
       fStanding:SetText(L["Not in Forever yet: the content of this faction is not part of WoW Forever yet."])
       fStanding:SetTextColor(FLT.TextC(unpack(STATUS[0].c)))
     else
@@ -1145,7 +1170,12 @@ local function createArmoryPanel(parent)
         y = y - 32 - (nb > 1 and 6 or 0)
         local rc = RANK_COLOR[it[6]] or TEXT
         h.text:SetText(RANK_LABEL[it[6]] and L[RANK_LABEL[it[6]]] or "?"); h.text:SetTextColor(rc[1], rc[2], rc[3])
-        if f.st == 0 then h.right:SetText("")
+        if reals then
+          h.text:SetText(it[6] > 0 and string.format(L["%d Reals"], it[6]) or L["Price not read yet"]); h.text:SetTextColor(1, 0.82, 0.25)
+          if it[6] == 0 then h.right:SetText("|cff9d9d9d" .. L["Open Pix Xizzix's window once"] .. "|r")
+          elseif have >= it[6] then h.right:SetText("|cff66dd66" .. L["You can buy these"] .. "|r")
+          else h.right:SetText("|cff9d9d9d" .. string.format(L["%d more"], it[6] - have) .. "|r") end
+        elseif f.st == 0 then h.right:SetText("")
         elseif rankReached(it[6], stid) then h.right:SetText("|cff66dd66" .. L["Reached - you can buy these"] .. "|r")
         else h.right:SetText("|cff9d9d9d" .. L["Not reached yet"] .. "|r") end
       end
@@ -1159,6 +1189,7 @@ local function createArmoryPanel(parent)
         if it[9] and #it[9] > 0 then kindText = kindText .. "  " .. FLT.DOT .. "  " .. string.format(L["%d variants"], #it[9] + 1) end
         r.sub:SetText(kindText)
         local reached = rankReached(it[6], stid)
+        if reals then reached = it[6] == 0 or have >= it[6] end
         FLT.Desat(r.icon, not reached); r.icon:SetAlpha(reached and 1 or 0.6)
         r.star:SetItem(it[1])
         local own = ownedWhere(it[1])
@@ -1168,25 +1199,41 @@ local function createArmoryPanel(parent)
     end
     if n == 0 then y = y - 4 end
     repNote:ClearAllPoints(); repNote:SetPoint("TOPLEFT", 2, y - 4)
-    repNote:SetText(L["Rewards of the ranks you have not reached yet are greyed out. A green check marks items you own."])
+    repNote:SetText(reals and L["The prices come from a players' guide until you open Pix Xizzix's window - then his own prices count. Rewards you cannot pay yet are greyed out. A green check marks items you own."]
+      or L["Rewards of the ranks you have not reached yet are greyed out. A green check marks items you own."])
     y = y - 40
     rdetail:SetHeight(-y)
   end
+
+  -- a Real looted or spent, a price read at the merchant: the open list follows
+  if FLT.Reals then FLT.Reals.On(function() if repView:IsVisible() then refreshRep(true) end end) end
 
   -- GEAR PLANNER (UI/GearPlanner.lua) -----------------------------------------
   local gear = UI.CreateGearPlanner(body)
   views.gear = gear
   local questView = createQuestView(body)
   views.quests = questView
+  -- 6.7.0: every character of the account (UI/Characters.lua)
+  local charView = UI.CreateCharView and UI.CreateCharView(body)
+  views.chars = charView
+  -- 6.11.0-beta13: our own gear sets (UI/GearSets.lua)
+  local setsView = UI.CreateGearSetView and UI.CreateGearSetView(body)
+  views.gearsets = setsView
+  UI.ArmoryGearSets = function() if setsView then show("gearsets") end end
 
   -- NAVIGATION ---------------------------------------------------------------
+  -- the info bar's Reals element: the Reputation list on Pix Xizzix's rewards (6.11.0)
+  UI.ArmoryReals = function() selectedFaction = "reals"; show("rep") end
   show = function(key)
     current = key
     hideViews(); setNav(key)
-    filterBar:SetShown(key ~= "rep" and key ~= "gear" and key ~= "quests")
+    local own = key == "rep" or key == "gear" or key == "quests" or key == "chars" or key == "gearsets" -- views without the class / set bars
+    filterBar:SetShown(not own)
     if key == "gear" then gear:Show(); gear:Refresh()
     elseif key == "rep" then repView:ClearAllPoints(); repView:SetAllPoints(); repView:Show(); refreshRep()
     elseif key == "quests" then questView:Show(); questView:Refresh()
+    elseif key == "chars" then charView:Show(); charView:Refresh()
+    elseif key == "gearsets" then setsView:Show(); setsView:Refresh()
     else
       local tabs = TABS[key] ~= nil
       tabBar:SetShown(tabs)
@@ -1200,7 +1247,7 @@ local function createArmoryPanel(parent)
         setView:Show(); refreshSets()
       end
     end
-    if key == "gear" or key == "rep" or key == "quests" then tabBar:Hide() end
+    if own then tabBar:Hide() end
   end
   local navY = navTop
   local function navButton(key, label, icon)
@@ -1211,6 +1258,10 @@ local function createArmoryPanel(parent)
   end
   local function divider() navY = UI.NavSeparator(nav, navY) end
   navButton("gear", L["Gear Planner"], "Interface\\Icons\\INV_Misc_Note_05")
+  if setsView then navButton("gearsets", L["Gear Sets"], "Interface\\Icons\\INV_Chest_Chain_04") end
+  if charView then
+    navButton("chars", L["Characters"], "Interface\\Icons\\INV_Misc_Head_Human_01")
+  end
   divider()
   for _, g in ipairs(GROUPS) do navButton(g.key, L[g.label], g.icon) end
   divider()
@@ -1231,7 +1282,7 @@ local function createArmoryPanel(parent)
     lastRedraw = GetTime and GetTime() or 0
     local changed, itemsOnly = gearChanged, not otherEvent; gearChanged, otherEvent = false, false
     if not panel:IsVisible() then return end
-    if current == "rep" or (current == "pvp" and pvpRep) then refreshRep(true) elseif current == "quests" then questView:Refresh(true) elseif current == "gear" then gear:Refresh(changed, itemsOnly) elseif current then refreshSets(true) end
+    if current == "rep" or (current == "pvp" and pvpRep) then refreshRep(true) elseif current == "quests" then questView:Refresh(true) elseif current == "chars" then charView:Refresh(true) elseif current == "gearsets" then setsView:Refresh() elseif current == "gear" then gear:Refresh(changed, itemsOnly) elseif current then refreshSets(true) end
   end
   local ev = CreateFrame("Frame", nil, panel)
   ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")

@@ -7,7 +7,7 @@
 ## Notes-zhTW: 魔獸世界：永恆的地城、裝備與專業技能手冊。
 ## Author: Smoergi (OneForAll), Try404 Forever contributors
 ## X-License: GPL-3.0-or-later
-## Version: 6.5.0.1
+## Version: 6.13.0.1
 ## IconTexture: Interface\AddOns\Try404Forever\Assets\try404_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -81,6 +81,7 @@ Data\DungeonEncounters.lua
 Data\DungeonWings.lua
 Data\DungeonKeys.lua
 Data\RaidAttunements.lua
+Data\AttunementGraph.lua
 Data\DungeonDropChance.lua
 Data\BossInfo.lua
 Data\HunterPets.lua
@@ -89,6 +90,7 @@ Data\HunterPetTames.lua
 Data\TrainerSpells.lua
 Data\WeaponTrainers.lua
 Data\PetTrainers.lua
+Data\WarlockGrimoires.lua
 Data\ClassQuests.lua
 Data\ProfessionTrainers.lua
 Data\ProfessionFees.lua
@@ -96,13 +98,16 @@ Data\GatheringGuide.lua
 Data\FavorCrates.lua
 Data\ProfessionTools.lua
 Data\Armory.lua
+Data\DungeonSet2Forever.lua
 Data\DungeonMaps.lua
 Data\DungeonNavigation.lua
 Data\DungeonMapExtras.lua
 Data\AlcazMap.lua
 Data\MoreForeverMaps.lua
+Data\SantiagoMaps.lua
 Data\DungeonLoadscreens.lua
 Data\MapLandmarks.lua
+Data\TransportTimes.lua
 Data\SkyborneSpots.lua
 Data\ZoneTransitions.lua
 Data\ZoneLevels.lua
@@ -111,22 +116,27 @@ Data\QuestRewards.lua
 Data\SpecialQuests.lua
 Data\Try404AttunementTexts.lua
 Data\QuestPins.lua
+Data\CleanupObjectives.lua
 Data\QuestDrops.lua
 Data\GearWeights.lua
 Data\ItemSets.lua
 Data\BoeItems.lua
+Data\ItemNames.lua
+Data\RealRewards.lua
 Data\Smelting.lua
 Data\BisLists.lua
 Data\Disenchant.lua
 Data\Enchants.lua
 DungeonData.lua
+Characters.lua
 Data\LegacyDungeonCriteria.lua
 LegacyDungeon.lua
 Core.lua
+Reals.lua
 QoL.lua
 TentWhisperCN.lua
 SealGlow.lua
-PaladinBlessingReminder.lua
+QoLExtras.lua
 Flights.lua
 QuestMarks.lua
 ProfessionRuntime.lua
@@ -134,10 +144,10 @@ Map.lua
 MapLandmarks.lua
 MapQuests.lua
 MapGuild.lua
+Attune.lua
 UI\MapFog.lua
 UI\MapButton.lua
 Proximity.lua
-DungeonPosition.lua
 UI\Widgets.lua
 UI\Profiles.lua
 UI\Settings.lua
@@ -159,15 +169,22 @@ UI\ProfitUI.lua
 UI\NodeGlow.lua
 UI\ProfessionGuild.lua
 UI\Professions.lua
+UI\Characters.lua
 UI\GearPlanner.lua
+UI\GearSets.lua
 UI\GearValue.lua
 UI\GearMarks.lua
+UI\AHTab.lua
 UI\Level60.lua
 UI\Armory.lua
 UI\QuestShare.lua
 UI\RunTracker.lua
+UI\TrackerDock.lua
 UI\LootRolls.lua
+UI\TrackerQuests.lua
+UI\QuestPrep.lua
 UI\RunHistory.lua
+UI\Attunements.lua
 TalentData.lua
 TalentSpellIDs.lua
 TalentLayoutFallback.lua
@@ -176,6 +193,7 @@ UI\TrainerSpells.lua
 UI\HunterPets.lua
 UI\LowRank.lua
 UI\QoL.lua
+UI\Search.lua
 UI\MainFrame.lua
 Minimap.lua
 MinimapCollector.lua

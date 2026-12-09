@@ -222,32 +222,7 @@ local function createPanel(parent)
     local chapter=sections[selected];heading:SetText(chapter.title)
     hint:SetText(T("Practical notes for level 60. Verify quest requirements and rewards in game.","60 级实用指南；任务条件和奖励以游戏内为准。","60 級實用指南；任務條件和獎勵以遊戲內為準。"))
     for _,r in ipairs(rows) do r:Hide() end
-    local entries={};for _,v in ipairs(chapter.entries) do entries[#entries+1]=v end
-    if chapter.key=="onyxia" then
-      local faction=UnitFactionGroup and UnitFactionGroup("player")
-      for _,key in ipairs((FLT.DUNGEON_KEYS and FLT.DUNGEON_KEYS["Onyxia's Lair"]) or {}) do
-        for _,s in ipairs(key.steps or {}) do
-          if s.quest and (not s.faction or s.faction==faction) then
-            local texts=FLT.Try404AttunementTexts and FLT.Try404AttunementTexts[FLT.Language()]
-            local tr=texts and texts[s.quest]; local name=(tr and tr[1]) or (FLT.Name and FLT.Name(s.name)) or s.name
-            local check=C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted
-            local state=T("Unknown", "状态未知", "狀態未知")
-            if type(check)=="function" then
-              local ok,done=pcall(check,s.quest)
-              if ok and done~=nil then state=done and ("|cff66dd66"..L["Done"].."|r") or T("Not completed", "未完成", "未完成") end
-              if ok and done==false and UI.DungeonHelpers and UI.DungeonHelpers.getQuestLogInfo then
-                local found,ready=UI.DungeonHelpers.getQuestLogInfo({id=s.quest,name=s.name})
-                if found then state=ready and L["Ready to turn in"] or L["In log"] end
-              end
-            end
-            local place=s.pickup and ((FLT.PlaceText and FLT.PlaceText(s.pickup)) or s.pickup) or "?"
-            local finish=s.turnin and ((FLT.PlaceText and FLT.PlaceText(s.turnin)) or s.turnin) or "?"
-            local objective=(tr and tr[2]) or s.objective or ""
-            entries[#entries+1]={ name.."  ·  "..state, T("Start: ","接取：","接取：")..place.."\n"..T("Objective: ","目标：","目標：")..objective.."\n"..T("Turn in: ","交付：","交付：")..finish, s.map }
-          end
-        end
-      end
-    end
+    local entries=chapter.entries
     local yy=-59
     for i,e in ipairs(entries) do
       local r=row(i);r:ClearAllPoints();r:SetPoint("TOPLEFT",0,yy);r.title:SetText(e[1]);r.desc:SetText(e[2] or "")
@@ -266,9 +241,6 @@ local function createPanel(parent)
     b:SetScript("OnClick",function() selected=i;sf:SetVerticalScroll(0);paint() end);buttons[i+1]=b
   end
   function panel:Refresh() if self:IsVisible() then paint() end end
-  local ev=CreateFrame("Frame",nil,panel)
-  for _,e in ipairs({"QUEST_TURNED_IN","QUEST_ACCEPTED","QUEST_REMOVED"}) do pcall(ev.RegisterEvent,ev,e) end
-  ev:SetScript("OnEvent",function() if panel:IsVisible() and selected>0 and sections[selected].key=="onyxia" then paint() end end)
   paint();panel:Hide();return panel
 end
 
