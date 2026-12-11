@@ -312,7 +312,18 @@ local function placeItemTooltips()
   local gs = GameTooltip:GetEffectiveScale() / ui
   local right = tipAnchor.xr + total <= UIParent:GetWidth()
   GameTooltip:ClearAllPoints()
-  if right then
+  local cx, cy
+  if tipAnchor.follow then cx, cy = GetCursorPosition() end
+  if cx and cy then
+    -- 6.14.0-beta27 (user 10.12.2026: "der tooltip im bossloot rechts oben an der maus haengt und nicht fixiert am frame"): above right of the
+    -- mouse and moving with it; left of it when the screen ends, below it when there is no room above
+    cx, cy = cx / ui, cy / ui
+    right = cx + 18 + total <= UIParent:GetWidth()
+    local h = (GameTooltip:GetHeight() or 0) * gs
+    local above = cy + 10 + h <= UIParent:GetHeight()
+    local x, y = right and (cx + 18) or (cx - 10), above and (cy + 10) or (cy - 10)
+    GameTooltip:SetPoint((above and "BOTTOM" or "TOP") .. (right and "LEFT" or "RIGHT"), UIParent, "BOTTOMLEFT", x / gs, y / gs)
+  elseif right then
     GameTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tipAnchor.xr / gs, tipAnchor.top / gs)
   else
     GameTooltip:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", tipAnchor.xl / gs, tipAnchor.top / gs)
@@ -364,7 +375,15 @@ end
 shiftWatch:SetScript("OnEvent", compareOnShift)
 FLT._compareOnShift = compareOnShift -- (tests)
 
+-- moves a following tooltip with the mouse, only while one is up
+local follower = CreateFrame("Frame")
+local function followTick()
+  local o = tipAnchor.owner
+  if not (o and tipAnchor.follow and GameTooltip:IsShown() and GameTooltip:GetOwner() == o) then follower:SetScript("OnUpdate", nil); return end
+  placeItemTooltips()
+end
 GameTooltip:HookScript("OnHide", function()
+  follower:SetScript("OnUpdate", nil); tipAnchor.follow = nil
   tipAnchor.owner = nil; GameTooltip.ofaNoCompare = nil
   shiftWatch:UnregisterEvent("MODIFIER_STATE_CHANGED")
 end)
@@ -394,8 +413,16 @@ local function anchorItemTooltip(owner)
   tipAnchor.xr = textRight * os + 16
   tipAnchor.xl = left * os - 8
   tipAnchor.top = top * os
+  tipAnchor.follow = rawget(owner, "_ofaTipFollow") == true or nil
   GameTooltip:ClearAllPoints()
-  GameTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tipAnchor.xr, tipAnchor.top)
+  local cx, cy
+  if tipAnchor.follow then cx, cy = GetCursorPosition() end
+  if cx and cy then
+    GameTooltip:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", cx / ui + 18, cy / ui + 10)
+    follower:SetScript("OnUpdate", followTick)
+  else
+    GameTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tipAnchor.xr, tipAnchor.top)
+  end
 end
 
 -- Call after GameTooltip:Show(): final placement once the size is known, and

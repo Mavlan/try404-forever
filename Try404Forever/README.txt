@@ -39,6 +39,7 @@ Commands
 /oneforall bank          Explain bank scanning
 /oneforall profdata      Show embedded profession-data status
 /oneforall portraits     Show which source each boss portrait came from
+/oneforall ranks         List the lower spell ranks found and where they are (bar slot, stance / form bar, Click Casting)
 /oneforall craft         Open/close the Crafting List
 /oneforall setup         Open the welcome setup again
 /oneforall dmap         Open the dungeon map like M does in a dungeon (for testing)

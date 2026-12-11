@@ -1323,7 +1323,8 @@ end
 -- addon may not call directly) through a secure button; onYes runs first.
 local confirmFrame
 -- altLabel / onAlt: an optional third button between Yes and Cancel (6.2.10: "Clear list" / "Keep and add" / Cancel)
-function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
+-- checks (6.14.0-beta26): { { label, ticked }, ... } - ticks under the text; onYes then gets { [i] = true / false }
+function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt, checks)
   if not confirmFrame then
     local f = CreateFrame("Frame", "OneForAllConfirm", UIParent)
     f:SetSize(380, 130); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true); f:SetToplevel(true)
@@ -1354,10 +1355,27 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
     if f.alt then f.alt:Hide() end
     f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -8, 18); f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 8, 18)
   end
-  f:SetHeight(math.max(120, (f.text:GetStringHeight() or 14) + 84))
+  f.checks = f.checks or {}
+  for _, cb in ipairs(f.checks) do cb:Hide() end
+  local nChecks = type(checks) == "table" and #checks or 0
+  for i = 1, nChecks do
+    local cb = f.checks[i]
+    if not cb then
+      cb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")); cb:SetSize(22, 22)
+      cb.label = FLT.NewFS(cb, nil, "OVERLAY", "GameFontHighlight"); cb.label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+      f.checks[i] = cb
+    end
+    cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 30, -6 - (i - 1) * 24)
+    cb.label:SetText(checks[i][1]); cb:SetChecked(checks[i][2] and true or false); cb:Show()
+  end
+  f:SetHeight(math.max(120, (f.text:GetStringHeight() or 14) + 84 + (nChecks > 0 and (nChecks * 24 + 6) or 0)))
   -- above other windows of the same layer (6.5.0-beta18, user 29.11.: over the weights editor its boxes showed through the question)
   if not (InCombatLockdown and InCombatLockdown()) and f.Raise then f:Raise() end
-  f.yes:SetScript("OnClick", function() f:Hide(); if onYes then onYes() end end)
+  f.yes:SetScript("OnClick", function()
+    local ticked
+    if nChecks > 0 then ticked = {}; for i = 1, nChecks do ticked[i] = f.checks[i]:GetChecked() and true or false end end
+    f:Hide(); if onYes then onYes(ticked) end
+  end)
   local combat = InCombatLockdown and InCombatLockdown()
   if secureMacro and not combat and not f.secureYes then
     local sy = CreateFrame("Button", "OneForAllConfirmSecure", f, "SecureActionButtonTemplate")

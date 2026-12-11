@@ -412,6 +412,10 @@ SlashCmdList.ONEFORALL = function(cmd)
     FLT:Refresh()
   elseif cmd == "craft" then
     if FLT.CraftList then FLT.CraftList.Toggle() end
+  elseif cmd == "trinkets" then
+    if FLT.UI and FLT.UI.ToggleTrinketBar then FLT.UI.ToggleTrinketBar() end
+  elseif cmd == "trinkets sets" then
+    if FLT.UI and FLT.UI.ToggleTrinketManager then FLT.UI.ToggleTrinketManager() end
   elseif cmd == "tracker" then
     if FLT.RunTracker then FLT.RunTracker.Toggle() end
   elseif cmd == "tracker test" then
@@ -568,6 +572,8 @@ SlashCmdList.ONEFORALL = function(cmd)
     end
   elseif cmd == "debug" then
     FLT:PrintDebug()
+  elseif cmd == "ranks" then
+    if FLT.LowRank and FLT.LowRank.Report then FLT.LowRank.Report() end
   elseif cmd == "portraits" then
     if FLT.PrintPortraitDebug then FLT:PrintPortraitDebug() else msg("Portrait diagnostics are not available until the UI module has loaded.") end
   elseif cmd == "bank" then

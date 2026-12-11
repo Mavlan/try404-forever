@@ -44,6 +44,7 @@ Gear Planner in Data/QuestRewards.lua, which reagents vendors sell for the Craft
 Data/VendorReagents.lua, class quests with their givers for the trainer window in
 Data/ClassQuests.lua, quest givers and turn-ins for the quest icons on the world map in
 Data/QuestPins.lua, mobs that drop quest items for the quest marks on nameplates in Data/QuestDrops.lua,
+where the objectives of quest chain steps are done for the quest preparation in Data/QuestObjectives.lua,
 vendors, mobs and objects for the reagents of the profession recipes in Data/ReagentSources.lua,
 special quest chains with their givers and rewards for the Armory in Data/SpecialQuests.lua,
 the German, French and Spanish names of quests, NPCs, objects and items and the quest objectives in

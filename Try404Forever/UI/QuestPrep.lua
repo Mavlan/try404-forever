@@ -33,12 +33,72 @@ local function startsInside(q)
   return type(s) == "string" and (s:find(" inside ", 1, true) or s:find("dropped by ", 1, true)) and true or false
 end
 
--- the steps of a dungeon: steps (what to do now), inside (quests that start in the dungeon), later (level too low), removed (count)
+-- a map position in world coordinates (continent, x, y), nil where the client cannot tell
+local function wpos(m, x, y)
+  if not (m and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+  local ok, c, w = pcall(C_Map.GetWorldPosFromMapPos, m, CreateVector2D((x or 50) / 100, (y or 50) / 100))
+  if not (ok and c and type(w) == "table") then return nil end
+  local wx, wy = plain(w.x), plain(w.y)
+  if wx and wy then return plain(c), wx, wy end
+end
+
+-- 6.14.0-beta12: a breadcrumb several NPCs give (the class trainers of every capital) lists them all (det.pickups = { {side, text} }):
+-- the giver of your side ("" = both) that is nearest to you, else the first of your side
+local function pickupFor(det)
+  local list = det.pickups
+  if type(list) ~= "table" or #list == 0 then return det.pickup, false end
+  local side = UnitFactionGroup and ({ Alliance = "A", Horde = "H" })[UnitFactionGroup("player") or ""]
+  local mine = {}
+  for _, g in ipairs(list) do if g[1] == "" or not side or g[1] == side then mine[#mine + 1] = g[2] end end
+  if #mine == 0 then return det.pickup, false end
+  if #mine == 1 then return mine[1], true end
+  local m = C_Map and C_Map.GetBestMapForUnit and plain(C_Map.GetBestMapForUnit("player"))
+  local pos = m and C_Map.GetPlayerMapPosition and select(2, pcall(C_Map.GetPlayerMapPosition, m, "player"))
+  local px, py
+  if type(pos) == "table" and pos.GetXY then px, py = pos:GetXY() end
+  local pc, wx, wy = wpos(m, px and plain(px) and px * 100, py and plain(py) and py * 100)
+  if not pc then return mine[1], true end
+  local best, bd = mine[1], nil
+  for _, text in ipairs(mine) do
+    local loc = FLT.QuestLoc and FLT:QuestLoc(nil, text)
+    local c, x, y = loc and wpos(loc.mapID, loc.x, loc.y)
+    if c then
+      local dd = (c == pc and 0 or 1e12) + (x - wx) ^ 2 + (y - wy) ^ 2
+      if not bd or dd < bd then best, bd = text, dd end
+    end
+  end
+  return best, true
+end
+FLT.QuestPickupFor = pickupFor -- the dungeon quest pane's "Chain starts at"
+
+-- 6.14.0-beta13 (user 10.12.2026: "der prep ist damit beendet, wenn man alles hat um in den dungeon zu kommen. das bedeutet alle
+-- schritte innerhalb eines dungeons sollten hier nicht auftauchen"): a place inside a dungeon - an "inside" / "dropped by" text, or
+-- "Name, <dungeon>" (Maur Grimtotem, Ragefire Chasm: the turn-in of Searching for the Lost Satchel)
+local dungeonNames
+local function insidePlace(s)
+  if type(s) ~= "string" or s == "" then return false end
+  if startsInside({ starts = s }) then return true end
+  if not dungeonNames then
+    dungeonNames = {}
+    for name in pairs(type(FLT.DUNGEON_REGISTRY) == "table" and FLT.DUNGEON_REGISTRY or {}) do
+      dungeonNames[name] = true
+      local a = name:match("^(.-):"); if a then dungeonNames[a] = true end -- Scarlet Monastery, Dire Maul
+      local b = name:match("^Lower (.+)$") or name:match("^Upper (.+)$"); if b then dungeonNames[b] = true end -- Blackrock Spire
+    end
+  end
+  local zone = s:gsub("%s*%(%-?[%d%.]+, %-?[%d%.]+%)%s*$", ""):match(",%s*([^,]+)$")
+  return zone and dungeonNames[zone] or false
+end
+QP.InsidePlace = insidePlace -- tests
+
+-- the steps of a dungeon: steps (what to do now), inside (quests that start in the dungeon), later (level too low), removed (count),
+-- have / want (quests in the log / you can have before you enter), insideStep (quest id -> its next step, done inside the dungeon:
+-- the tracker's quest list names it, beta13)
 function QP.Steps(d)
   local H = UI.DungeonHelpers
-  local steps, inside, later, removed = {}, {}, {}, 0
+  local steps, inside, later, removed, insideStep = {}, {}, {}, 0, {}
   local have, want = 0, 0 -- of the quests you can have before you enter: how many are in your log (beta22, user: "in log 1/7")
-  if not (d and H and H.getDungeonQuestStatus) then return steps, inside, later, removed, have, want end
+  if not (d and H and H.getDungeonQuestStatus) then return steps, inside, later, removed, have, want, insideStep end
   local skip = skipped(d)
   -- one step per quest and kind (beta23, user's screenshot 08.12.2026: "Accept: The Wayward Warrior" stood there three times, once
   -- for each dungeon quest it leads to): the later ones only add their quest to the step's list (e.qs)
@@ -49,7 +109,6 @@ function QP.Steps(d)
     if old then old.qs[#old.qs + 1] = e.q; return end
     seen[key] = e
     e.qs = { e.q }
-    e.inside = e.kind ~= "do" and startsInside({ starts = e.place }) or nil -- taken / turned in inside the dungeon
     steps[#steps + 1] = e
   end
   local function logOf(id) if H.getQuestLogInfo then return H.getQuestLogInfo({ id = id }) end return false, false end
@@ -60,27 +119,50 @@ function QP.Steps(d)
       if s == "available" or s == "chain" then removed = removed + 1 end
     elseif s == "inlog" or s == "ready" then have = have + 1; want = want + 1
     elseif s == "available" or s == "chain" then
-      local open = false
+      local open, goesIn = false, false
       local chain = FLT.QUEST_PREREQ_CHAINS and FLT.QUEST_PREREQ_CHAINS[q.id] or {}
-      -- the chain is under way (a required step done or in the log): a lead-in nobody took is no longer offered
-      local started = false
-      for _, step in ipairs(chain) do if step.id and not step.optional and (isDone(step.id) or logOf(step.id)) then started = true end end
-      for _, step in ipairs(chain) do
-        if step.id and step.id ~= q.id and not isDone(step.id) and not (step.optional and started and not logOf(step.id)) then
+      -- a lead-in nobody took is no longer offered once a required step AFTER it is done or in the log (6.14.0-beta12: after it -
+      -- a breadcrumb in the middle of a chain, like Speak with Thun'grim after Trial at the Field of Giants, is still offered), nor
+      -- when the other breadcrumb of an exclusive pair (excl) is taken or done (Starfall / To Winterspring!)
+      local function passed(i, step)
+        if not step.optional or logOf(step.id) then return false end
+        for k = i + 1, #chain do local s2 = chain[k]; if s2.id and not s2.optional and (isDone(s2.id) or logOf(s2.id)) then return true end end
+        for _, x in ipairs(step.excl or {}) do if isDone(x) or logOf(x) then return true end end
+        return false
+      end
+      for i, step in ipairs(chain) do
+        if step.id and step.id ~= q.id and not isDone(step.id) and not passed(i, step) then
           local det = FLT.QUEST_PREREQ_DETAILS and FLT.QUEST_PREREQ_DETAILS[step.id] or {}
           local inLog, ready = logOf(step.id)
           local e = { id = step.id, name = step.name, q = q, optional = step.optional }
-          if not inLog then e.kind, e.place, e.loc = "accept", det.pickup, FLT:QuestLoc(step.id, det.pickup)
+          if not inLog then
+            local place, chosen = pickupFor(det)
+            e.kind, e.place, e.loc = "accept", place, FLT:QuestLoc(not chosen and step.id or nil, place)
           elseif ready then e.kind, e.place, e.loc = "turnin", det.turnin, FLT:QuestEndLoc(step.id, det.turnin)
-          else e.kind, e.text = "do", det.objective end
+          else
+            -- 6.14.0-beta9 (user 10.12.2026: "die quest hidden enemies ist ja viel naeher bei mir dran, die sollte ich eigentlich
+            -- zuerst machen"): a chain step you are working on goes into the route; beta10 ("Wieso wissen wir nicht wo man die quest
+            -- macht?"): at the place of its objective (Data/QuestObjectives.lua, QuestieDB), else where you turn it in
+            e.kind, e.text = "do", det.objective
+            local o = FLT.QUEST_OBJECTIVE_LOCS and FLT.QUEST_OBJECTIVE_LOCS[step.id]
+            if o then e.loc, e.atObjective = { mapID = o[1], x = o[2], y = o[3] }, true
+            else e.loc = FLT:QuestEndLoc(step.id, det.turnin); e.atTurnin = e.loc ~= nil end
+          end
+          -- a step inside the dungeon (taken, turned in or turned in after its objective there): the preparation ends here, the
+          -- quest is one you get inside (beta13; before: listed last under the dungeon's name)
+          if (e.kind == "do" and insidePlace(det.turnin)) or (e.kind ~= "do" and insidePlace(e.place)) then
+            if e.kind == "do" then e.place = det.turnin end
+            goesIn = true; insideStep[q.id] = e; break
+          end
           -- an optional lead-in nobody took is offered next to the step after it; once taken it is a step like any other
           if not (step.optional and not inLog) then open = true end
           add(e)
           if open then break end
         end
       end
-      if open or not startsInside(q) then want = want + 1 end
-      if not open then
+      if goesIn then inside[#inside + 1] = q
+      elseif open or not startsInside(q) then want = want + 1 end
+      if not open and not goesIn then
         if startsInside(q) then inside[#inside + 1] = q
         else add({ id = q.id, name = q.name, q = q, kind = "accept", place = q.starts, loc = FLT:QuestLoc(q.id, q.starts), main = true }) end
       end
@@ -90,7 +172,7 @@ function QP.Steps(d)
     end
   end
   table.sort(later, function(a, b) return (a.level or 0) < (b.level or 0) end)
-  return steps, inside, later, removed, have, want
+  return steps, inside, later, removed, have, want, insideStep
 end
 
 -- where the player is: mapID, x, y (0-100), continent
@@ -121,15 +203,42 @@ end
 
 -- the route: steps in the order to do them, with a "zone" field (mapID, or false = no place)
 function QP.Route(steps, myMap, mx, my, myCont)
-  local here, zones, noPlace, inDungeon = {}, {}, {}, {}
+  local here, zones, noPlace = {}, {}, {}
+  local placed = {}
   for _, e in ipairs(steps) do
     local m = e.loc and e.loc.mapID
-    if e.inside then inDungeon[#inDungeon + 1] = e
-    elseif not m then noPlace[#noPlace + 1] = e
-    elseif m == myMap then here[#here + 1] = e
-    else zones[m] = zones[m] or {}; table.insert(zones[m], e) end
+    if not m then noPlace[#noPlace + 1] = e
+    else placed[#placed + 1] = e
+      if m == myMap then here[#here + 1] = e else zones[m] = zones[m] or {}; table.insert(zones[m], e) end
+    end
   end
   local out = {}
+  -- 6.14.0-beta9: with world positions the zones follow the distance - next comes the zone whose nearest step is closest to where
+  -- you are (at first your position, then the last step), inside it the nearest step again (before: your zone, then the zone with
+  -- the most steps - Thunder Bluff before Orgrimmar although you stood next to Orgrimmar)
+  local cc, cx, cy = wpos(myMap, mx, my)
+  local world = cc ~= nil
+  if world then for _, e in ipairs(placed) do e._c, e._x, e._y = wpos(e.loc.mapID, e.loc.x, e.loc.y); if not e._c then world = false end end end
+  if world then
+    local left = {}
+    for _, e in ipairs(placed) do local m = e.loc.mapID; left[m] = left[m] or {}; table.insert(left[m], e) end
+    local function dist(e) return (e._c == cc and 0 or 1e12) + (e._x - cx) ^ 2 + (e._y - cy) ^ 2 end
+    while next(left) do
+      local bz, bd
+      for m, list in pairs(left) do
+        for _, e in ipairs(list) do local dd = dist(e); if not bd or dd < bd or (dd == bd and m < bz) then bz, bd = m, dd end end
+      end
+      local list = left[bz]; left[bz] = nil
+      while #list > 0 do
+        local bi, bdd
+        for i, e in ipairs(list) do local dd = dist(e); if not bdd or dd < bdd then bi, bdd = i, dd end end
+        local e = table.remove(list, bi)
+        e.zone = bz; out[#out + 1] = e
+        cc, cx, cy = e._c, e._x, e._y
+      end
+    end
+    here, zones = {}, {}
+  end
   -- my zone: the nearest step, then the nearest from there
   local x, y = mx or 50, my or 50
   while #here > 0 do
@@ -159,7 +268,6 @@ function QP.Route(steps, myMap, mx, my, myCont)
   -- a chain step you are working on (in your log, no place of ours): under its own head, before the steps without a place
   for _, e in ipairs(noPlace) do if e.kind == "do" then e.zone = "log"; out[#out + 1] = e end end
   for _, e in ipairs(noPlace) do if e.kind ~= "do" then e.zone = false; out[#out + 1] = e end end
-  for _, e in ipairs(inDungeon) do e.zone = "inside"; out[#out + 1] = e end -- last: you get them on the way through the dungeon
   return out
 end
 
@@ -179,7 +287,7 @@ N"Accept: %s"; N"Turn in: %s"; N"Do: %s" -- (translated where they are shown)
 
 -- who to target at a step: the name before the zone ("Trenton Lighthammer, Tanaris (51.4, 28.8)"); nil for a "do" step / no name
 function QP.Who(e)
-  if not e or e.kind == "do" or e.inside or type(e.place) ~= "string" then return nil end
+  if not e or e.kind == "do" or type(e.place) ~= "string" then return nil end
   local who = e.place:match("^(.-), ")
   if not who or who == "" then return nil end
   return FLT.Name and FLT.Name(who) or who
@@ -215,6 +323,22 @@ local function overTarget(fake)
   over:Show()
 end
 QP._over = function() return over end -- tests
+
+-- 6.14.0-beta11 (user 10.12.2026: "besser waere es wenn es so wie im questlog dran stehen wuerde oder zusaetzlich.. - 0/1
+-- Lieutnants Insignia"): the progress lines of a quest in your log, written as the quest log writes them ("- 0/1 Lieutenant's
+-- Insignia"; the game gives "Lieutenant's Insignia: 0/1"), done ones green
+function QP.Progress(id)
+  local TQ = FLT.TrackerQuests
+  local list = TQ and TQ.Objectives and TQ.Objectives(id) or {}
+  local out = {}
+  for _, o in ipairs(list) do
+    local text = o[1]
+    local name, n = text:match("^(.-):%s*(%d+%s*/%s*%d+)$")
+    if name and name ~= "" then text = n .. " " .. name end
+    out[#out + 1] = (o[2] and "|cff40c040" or "|cffe8e0c8") .. "- " .. text .. "|r"
+  end
+  return #out > 0 and table.concat(out, "\n") or nil
+end
 
 local function forNames(e)
   local names = {}
@@ -256,7 +380,9 @@ local function row(i)
   r.map:SetScript("OnClick", function(self) local e = self:GetParent().e; if e and e.loc and FLT.ShowOnMap then FLT:ShowOnMap(e.loc) end end)
   r.map:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Map"], 1, 0.82, 0.2)
-    GameTooltip:AddLine(L["Click: show the place on the map"], 0.9, 0.9, 0.9); GameTooltip:Show()
+    local e = self:GetParent().e
+    GameTooltip:AddLine(e and e.atObjective and L["Click: show where the objective is"] or e and e.atTurnin and L["Click: show where you turn it in"]
+      or L["Click: show the place on the map"], 0.9, 0.9, 0.9); GameTooltip:Show()
   end)
   r.map:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- a step you are working on: opens it in the quest log, where the game shows where to go (beta28, user 08.12.2026)
@@ -282,10 +408,6 @@ local function row(i)
   end)
   r.tgt:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0.3, 0.06)
-  -- the dungeon swirl, behind the head of the steps you take inside the dungeon (beta24, user 08.12.2026)
-  r.door = r:CreateTexture(nil, "ARTWORK"); r.door:SetSize(16, 16)
-  r.hasDoor = r.door.SetAtlas and pcall(r.door.SetAtlas, r.door, "dungeon") or false
-  r.door:Hide()
   -- a click opens the quest in OneForAll (beta24, user 08.12.2026: "der klick auf die quest sollte unser addon bei der quest oeffnen")
   r:SetScript("OnClick", function(self)
     local e = self.e
@@ -297,7 +419,6 @@ local function row(i)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine(FLT.Name and FLT.Name(e.name) or e.name, 1, 0.82, 0.2)
     if not e.main then GameTooltip:AddLine(string.format(L["A step towards: %s"], forNames(e)), 0.8, 0.8, 0.8, true) end
-    if e.inside then GameTooltip:AddLine(L["Starts inside the dungeon."], 0.4, 0.8, 1) end
     GameTooltip:AddLine(L["Click: open the quest in OneForAll"], 0.6, 0.6, 0.6)
     if e.optional then GameTooltip:AddLine(L["Optional: a lead-in. You can take the next step without it."], 0.6, 0.85, 1, true) end
     GameTooltip:Show()
@@ -317,16 +438,13 @@ refresh = function()
   local route = QP.Route(steps, myMap, mx, my, myCont)
   local w = W - 44
   local y, i, n, lastZone = 0, 0, 0, nil
-  local function header(text, door)
+  local function header(text)
     i = i + 1
     local r = row(i)
     r.e = nil; r.bg:SetColorTexture(0, 0, 0, 0)
-    r.num:SetText(""); r.icon:Hide(); r.x:Hide(); r.sub:Hide(); r.map:Hide(); r.tgt:Hide(); r.door:Hide(); r.log:Hide()
+    r.num:SetText(""); r.icon:Hide(); r.x:Hide(); r.sub:Hide(); r.map:Hide(); r.tgt:Hide(); r.log:Hide()
     r.title:ClearAllPoints(); r.title:SetPoint("TOPLEFT", 4, -4); r.title:SetPoint("RIGHT", -4, 0)
     r.title:SetText(text); r.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    if door and r.hasDoor then
-      r.door:ClearAllPoints(); r.door:SetPoint("LEFT", r, "TOPLEFT", 4 + math.min(w - 26, (r.title:GetStringWidth() or 0) + 5), -11); r.door:Show()
-    end
     r:EnableMouse(false)
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetSize(w, 20); r:Show()
     y = y + 20
@@ -335,7 +453,7 @@ refresh = function()
     if e.zone ~= lastZone then
       lastZone = e.zone
       header(e.zone == false and L["Without a place on the map"] or e.zone == "log" and L["In your quest log (chain)"]
-        or e.zone == "inside" and ((FLT.DungeonName and FLT.DungeonName(d.name) or d.name) .. "  |cff8a8a8a" .. L["collect in the dungeon"] .. "|r") or ((e.zone == myMap and (L["Here"] .. ": ") or "") .. mapName(e.zone)), e.zone == "inside")
+        or ((e.zone == myMap and (L["Here"] .. ": ") or "") .. mapName(e.zone)))
     end
     i = i + 1; n = n + 1
     local r = row(i)
@@ -343,15 +461,16 @@ refresh = function()
     r.e = e; r.bg:SetColorTexture(1, 1, 1, 0.045); r:EnableMouse(true)
     r.num:SetText(n .. "."); r.icon:SetTexture(k[1]); r.icon:Show(); r.x:Show()
     r.tgt.who = QP.Who(e)
-    local map = e.loc ~= nil and not e.inside
+    local map = e.loc ~= nil
     local log = e.kind == "do"
     r.log:SetShown(log); r.log:ClearAllPoints(); r.log:SetPoint("TOPRIGHT", map and -44 or -22, -2)
-    r.map:SetShown(map); r.tgt:SetShown(r.tgt.who ~= nil); r.door:Hide()
+    r.map:SetShown(map); r.tgt:SetShown(r.tgt.who ~= nil)
     r.tgt:ClearAllPoints(); r.tgt:SetPoint("TOPRIGHT", map and -44 or -22, -2)
     r.title:ClearAllPoints(); r.title:SetPoint("TOPLEFT", 40, -4); r.title:SetPoint("RIGHT", -22 - (map and 22 or 0) - ((r.tgt.who or log) and 22 or 0), 0)
     r.title:SetText(string.format(L[k[2]], FLT.Name and FLT.Name(e.name) or e.name) .. (e.optional and (" |cff99d9ff(" .. L["optional"] .. ")|r") or ""))
     r.title:SetTextColor(0.95, 0.92, 0.82)
     local sub = e.kind == "do" and (e.text and (FLT.Name and FLT.Name(e.text) or e.text)) or (e.place and (FLT.PlaceText and FLT.PlaceText(e.place) or e.place))
+    if e.kind == "do" then local pr = QP.Progress(e.id); if pr then sub = pr .. (sub and ("\n" .. sub) or "") end end
     if sub and e.loc and e.kind ~= "do" then sub = sub:gsub("%s*%(%-?[%d%.]+, %-?[%d%.]+%)$", "") end -- the Map button shows the place
     if not e.main then sub = (sub and (sub .. "\n") or "") .. "|cff808080" .. string.format(L["for: %s"], forNames(e)) .. "|r" end
     r.sub:SetWidth(w - 46); r.sub:SetText(sub or ""); r.sub:SetShown(sub ~= nil and sub ~= ""); r.sub:SetTextColor(0.72, 0.72, 0.72)

@@ -122,7 +122,7 @@ local function createAlertFrame()
 
   local eyebrow = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalSmall")
   eyebrow:SetPoint("TOPLEFT", 82, -15)
-  eyebrow:SetText(L["LIBRARY BOOK NEARBY"])
+  eyebrow:SetText("ONEFORALL")
   f.eyebrow = eyebrow
   eyebrow:SetTextColor(FLT.TextC(1.00, 0.76, 0.18))
 
@@ -155,19 +155,6 @@ local function createAlertFrame()
   if FLT.UI and FLT.UI.SkinBlizzButton then FLT.UI.SkinBlizzButton(dismiss, 25) end
 
   f.dismissButton = dismiss
-  -- book alerts: snooze them all for 30 minutes (Discord 09.11., Hyehowareyou: "spamming"; user: "snooze for 30
-  -- minutes" right in the popup). Kept over a reload (time()), shown only on book alerts.
-  local snooze = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  snooze:SetSize(130, 25)
-  snooze:SetPoint("LEFT", dismiss, "RIGHT", 8, 0)
-  snooze:SetText(L["Snooze 30 min"])
-  snooze:SetScript("OnClick", function()
-    if type(OneForAllDB) == "table" and time then OneForAllDB.bookAlertSnooze = time() + 30 * 60 end
-    f:Hide()
-  end)
-  if FLT.UI and FLT.UI.SkinBlizzButton then FLT.UI.SkinBlizzButton(snooze, 25) end
-  snooze:Hide()
-  f.snoozeButton = snooze
   -- Free button row for generic alerts (opts.buttons).
   f.customButtons = {}
   for i = 1, 3 do
@@ -232,7 +219,6 @@ end
 function FLT:ShowAlert(opts)
   local f = createAlertFrame()
   f.book = nil
-  f.snoozeButton:Hide()
   f.eyebrow:SetText(opts.eyebrow or "TRY404 GUIDE")
   FLT.SetTex(f.icon, opts.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
   f.title:SetText(opts.title or "")
@@ -309,33 +295,15 @@ function FLT:ShowAlert(opts)
   end
 end
 
+-- 6.14.0-beta4 (user 09.12.2026: "das popup soll verschwinden, stattdessen soll nur eine text in den chat geschrieben werden. die
+-- funktionen fuer snooze, dismiss, und so fallen dann weg"): a book nearby is one chat line - name, zone, coordinates, distance
 function FLT:ShowNearbyBookAlert(book, distance)
   if not book then return end
-  local f = createAlertFrame()
-  f.eyebrow:SetText(L["LIBRARY BOOK NEARBY"])
-  FLT.SetTex(f.icon, "Interface\\Icons\\INV_Misc_Book_09")
-  f:SetWidth(470)
-  f.mapButton:Show()
-  f.dismissButton:Show()
-  f.snoozeButton:Show()
-  for _, b in ipairs(f.customButtons) do b:Hide() end
-  f.book = book
-  f.title:SetText(book.name)
-
-  local distanceText = ""
-  if distance then distanceText = "  |  " .. string.format(L["about %.0f yd away"], distance) end
-  f.where:SetText(string.format("%s  %.1f, %.1f%s", book.zone or L["Unknown zone"], book.x or 0, book.y or 0, distanceText))
-  f.mapButton:SetScript("OnClick", function() FLT:ShowOnMap(book) end)
-
-  alertSerial = alertSerial + 1
-  local mySerial = alertSerial
-  f:Show()
-
-  if C_Timer and C_Timer.After then
-    C_Timer.After(ALERT_DURATION, function()
-      if alertFrame and alertFrame:IsShown() and alertSerial == mySerial then alertFrame:Hide() end
-    end)
-  end
+  local where = string.format("%s %.1f, %.1f", book.zone or L["Unknown zone"], book.x or 0, book.y or 0)
+  if distance then where = where .. " - " .. string.format(L["about %.0f yd away"], distance) end
+  local say = FLT.Msg or print
+  say(string.format(L["Library book nearby: %s (%s)"], "|cffffd100" .. tostring(book.name) .. "|r", where))
+  if FLT.Tell then FLT.Tell("BOOK_ALERT_SHOWN", book.name, book.zone, book.x, book.y) end -- (public API event, UI/Plugins.lua)
 end
 
 function FLT:SetNearbyAlertsEnabled(enabled)
@@ -387,11 +355,7 @@ end
 
 function FLT:CheckNearbyBooks()
   if not self:IsNearbyAlertsEnabled() then return end
-  local snoozed = OneForAllDB and OneForAllDB.bookAlertSnooze
-  if snoozed then
-    if time and time() < snoozed then return end
-    OneForAllDB.bookAlertSnooze = nil
-  end
+  if OneForAllDB then OneForAllDB.bookAlertSnooze = nil end -- (the popup's snooze is gone since 6.14.0-beta4)
   if not C_Map or not C_Map.GetBestMapForUnit then return end
   if IsInInstance and IsInInstance() then return end
   -- 6.2.7: optionally not while flying (on a flight path, too)

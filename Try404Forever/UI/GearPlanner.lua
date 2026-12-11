@@ -456,6 +456,17 @@ local function fixPrereqChains()
     local k = fac == "Alliance" and "alliance" or "horde"
     for _, chain in pairs(C) do for _, st in ipairs(chain) do if st[k] then st.id = st[k] end end end
   end
+  -- 6.14.0-beta12: a breadcrumb only some races / classes get (races / cls masks from QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  -- leaves the chains of everyone else; a chain left empty goes too (no "Chain" chip for a quest without steps)
+  if C then
+    for qid, chain in pairs(C) do
+      local keep, cut = {}, false
+      for _, st in ipairs(chain) do
+        if (st.races or st.cls) and not FLT.QuestForMe({ races = st.races, cls = st.cls }) then cut = true else keep[#keep + 1] = st end
+      end
+      if cut then C[qid] = #keep > 0 and keep or nil end
+    end
+  end
   if not (C and QR and QR.quests) then return end
   for qid, chain in pairs(C) do
     if QR.quests[qid] and FLT.QuestForMe(FLT.QuestInfo(qid)) then

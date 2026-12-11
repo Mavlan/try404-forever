@@ -46,6 +46,7 @@ local function objectives(id)
   end
   return out
 end
+TQ.Objectives = objectives -- also the quest preparation's "Do:" steps (6.14.0-beta11)
 
 local function startsInside(q)
   local s = q.starts
@@ -53,7 +54,9 @@ local function startsInside(q)
 end
 
 -- the list: ready first, then the log, then what can still be taken inside, then what was not taken, done last
-local ORDER = { ready = 1, inlog = 2, inside = 3, open = 4, completed = 5 }
+-- 6.14.0-beta17 (user 10.12.2026: "erledigte quests, bzw. fertige quests ... nach unten geschoben werden. dass man oben nur aktuelle hat"):
+-- the quests still to do first, then the ones ready to turn in, done last (before: ready first)
+local ORDER = { inlog = 1, inside = 2, open = 3, ready = 4, completed = 5 }
 function TQ.List(d)
   local H = UI.DungeonHelpers
   local out, have, total = {}, 0, 0
@@ -73,7 +76,8 @@ function TQ.List(d)
   local stepIn = {}
   local QP = FLT.QuestPrep
   if QP and QP.Steps then
-    for _, e in ipairs((QP.Steps(d))) do if e.inside then for _, q in ipairs(e.qs or { e.q }) do stepIn[q.id] = stepIn[q.id] or e end end end
+    local _, _, _, _, _, _, ins = QP.Steps(d) -- (6.14.0-beta13: the preparation leaves these steps out and hands them over here)
+    for qid, e in pairs(ins or {}) do stepIn[qid] = e end
   end
   for _, q in ipairs(d.quests or {}) do
     local s = H.getDungeonQuestStatus(d, q)
@@ -111,6 +115,9 @@ local function row(i)
   r.name:SetPoint("RIGHT", -22, 0); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
   r.sub = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlightSmall"); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
   r.sub:SetPoint("RIGHT", -6, 0); r.sub:SetJustifyH("LEFT"); r.sub:SetSpacing(2)
+  -- 6.14.0-beta16 (user 10.12.2026: "nur die fertigen quests die gruen sind!!!!"): a quest ready to turn in gets one small line
+  r.tiny = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlightExtraSmall"); r.tiny:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+  r.tiny:SetPoint("RIGHT", -6, 0); r.tiny:SetJustifyH("LEFT"); r.tiny:SetSpacing(1)
   local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0.3, 0.06)
   r:SetScript("OnClick", function(self)
     local d = dungeon()
@@ -145,44 +152,60 @@ function TQ.Refresh()
   panel.title:SetWidth(0); panel.title:SetText(dn and (L["Quests"] .. " - " .. dn) or L["Quests"])
   local room = W - 10 - 46 - (panel.count:GetStringWidth() or 0) - 12
   if (panel.title:GetStringWidth() or 0) > room then panel.title:SetWidth(room) end
-  local w = W - 30
-  local y = 0
-  for i, e in ipairs(list) do
-    local r = row(i)
-    local q, c = e.q, COL[e.kind]
-    r.q, r.kind = q, e.kind
-    r.icon:SetTexture(ICON[e.kind]); r.icon:SetDesaturated(e.kind == "open")
-    r.door:SetShown(r.hasDoor and (e.kind == "inside" or startsInside(q)) and e.kind ~= "completed")
-    r.name:SetText(FLT.Name and FLT.Name(q.name) or q.name); r.name:SetTextColor(c[1], c[2], c[3])
-    local sub
-    if e.kind == "inlog" then
-      local parts = {}
-      for _, o in ipairs(objectives(q.id)) do parts[#parts + 1] = (o[2] and "|cff8fcf8f" or "|cffe0e0e0") .. o[1] .. "|r" end
-      sub = #parts > 0 and table.concat(parts, "\n") or nil
-    elseif e.kind == "ready" then
-      sub = "|cff59ff66" .. L["Ready to turn in"] .. "|r" .. (q.turnin and q.turnin ~= "" and ("|cffb0b0b0 - " .. (FLT.PlaceText and FLT.PlaceText(q.turnin) or q.turnin) .. "|r") or "")
-    elseif e.kind == "inside" and e.step then
-      local st = e.step
-      sub = "|cff66ccff" .. string.format(L["Accept: %s"], FLT.Name and FLT.Name(st.name) or st.name)
-        .. (st.place and ("\n" .. (FLT.PlaceText and FLT.PlaceText(st.place) or st.place)) or "") .. "|r"
-    elseif e.kind == "inside" then
-      sub = "|cff66ccff" .. (q.starts and (FLT.PlaceText and FLT.PlaceText(q.starts) or q.starts) or L["Starts inside the dungeon."]) .. "|r"
-    elseif e.kind == "open" then
-      sub = "|cff8a8a8a" .. L["Not in your quest log"] .. "|r"
+  -- 6.14.0-beta17 (user 10.12.2026: "der kasten einer quest schliesst nun zu weit links ab, also rechts ist zu viel platz zum rand"):
+  -- the rows take the whole width while there is no scroll bar, and leave its room only when it shows
+  local function layout(w)
+    local y = 0
+    for i, e in ipairs(list) do
+      local r = row(i)
+      local q, c = e.q, COL[e.kind]
+      r.q, r.kind = q, e.kind
+      r.icon:SetTexture(ICON[e.kind]); r.icon:SetDesaturated(e.kind == "open")
+      r.door:SetShown(r.hasDoor and (e.kind == "inside" or startsInside(q)) and e.kind ~= "completed")
+      r.name:SetText(FLT.Name and FLT.Name(q.name) or q.name); r.name:SetTextColor(c[1], c[2], c[3])
+      local sub, tiny
+      if e.kind == "inlog" then
+        local parts = {}
+        for _, o in ipairs(objectives(q.id)) do parts[#parts + 1] = (o[2] and "|cff8fcf8f" or "|cffe0e0e0") .. o[1] .. "|r" end
+        sub = #parts > 0 and table.concat(parts, "\n") or nil
+      elseif e.kind == "ready" then
+        -- 6.14.0-beta16 (user 10.12.2026: "nur den quest ueberschrift belaesst und eine zeile ... ausser bei dungeon turn ins" - "nur die
+        -- fertigen quests die gruen sind!!!!"): only "Ready to turn in", small; a turn-in inside the dungeon also names its place
+        local QP = FLT.QuestPrep
+        local where = q.turnin and q.turnin ~= "" and QP and QP.InsidePlace and QP.InsidePlace(q.turnin)
+          and (FLT.PlaceText and FLT.PlaceText(q.turnin) or q.turnin):gsub("%s*%(%-?[%d%.]+, %-?[%d%.]+%)$", "") or nil
+        tiny = "|cff59ff66" .. L["Ready to turn in"] .. "|r" .. (where and ("\n|cffb0b0b0" .. where .. "|r") or "")
+      elseif e.kind == "inside" and e.step then
+        local st = e.step
+        local label = st.kind == "turnin" and L["Turn in: %s"] or st.kind == "do" and L["Do: %s"] or L["Accept: %s"]
+        sub = "|cff66ccff" .. string.format(label, FLT.Name and FLT.Name(st.name) or st.name)
+          .. (st.place and ("\n" .. (FLT.PlaceText and FLT.PlaceText(st.place) or st.place)) or "") .. "|r"
+      elseif e.kind == "inside" then
+        sub = "|cff66ccff" .. (q.starts and (FLT.PlaceText and FLT.PlaceText(q.starts) or q.starts) or L["Starts inside the dungeon."]) .. "|r"
+      elseif e.kind == "open" then
+        sub = "|cff8a8a8a" .. L["Not in your quest log"] .. "|r"
+      end
+      r.sub:SetWidth(w - 28); r.sub:SetText(sub or ""); r.sub:SetShown(sub ~= nil)
+      r.tiny:SetWidth(w - 28); r.tiny:SetText(tiny or ""); r.tiny:SetShown(tiny ~= nil)
+      local h = tiny and (8 + (r.name:GetStringHeight() or 12) + (r.tiny:GetStringHeight() or 10))
+        or (22 + (sub and ((r.sub:GetStringHeight() or 12) + 4) or 0))
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetSize(w, h); r:Show()
+      y = y + h + ROW_GAP
     end
-    r.sub:SetWidth(w - 28); r.sub:SetText(sub or ""); r.sub:SetShown(sub ~= nil)
-    local h = 22 + (sub and ((r.sub:GetStringHeight() or 12) + 4) or 0)
-    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetSize(w, h); r:Show()
-    y = y + h + ROW_GAP
+    return y
   end
+  local h = tonumber(cfg().questsH)
+  local y = layout(W - 12)
+  h = h and math.max(MIN_H, math.min(TOP_H, h)) or math.max(70, math.min(MAX_H, y + 50))
+  local over = y - ROW_GAP > h - 44
+  if over then y = layout(W - 30) end
+  panel.scroll:SetPoint("BOTTOMRIGHT", over and -24 or -6, 14)
+  panel.child:SetWidth(over and W - 30 or W - 12)
   for i = #list + 1, #rows do rows[i]:Hide() end
   panel.empty:SetShown(#list == 0)
   panel.child:SetHeight(math.max(1, y))
-  local h = tonumber(cfg().questsH)
-  h = h and math.max(MIN_H, math.min(TOP_H, h)) or math.max(70, math.min(MAX_H, y + 50))
   panel:SetHeight(h); panel.h = h
   -- the scroll bar only while there is something to scroll (user 08.12.2026: "da ist ein scrollbalken aber man kann nicht scrollen")
-  local over = y - ROW_GAP > h - 44
   local bar = panel.scroll.ScrollBar
   if type(bar) == "table" and bar.SetShown then bar:SetShown(over) end
   if not over and panel.scroll.SetVerticalScroll then panel.scroll:SetVerticalScroll(0) end

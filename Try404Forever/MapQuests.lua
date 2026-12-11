@@ -689,6 +689,20 @@ function MQ.Refresh()
     end
   end
   local size = whole and SIZE or SIZE * 0.8 -- a bit smaller on the continent
+  -- 6.14.0-beta29 (user 10.12.2026: "nur das turn in zeichen (fragezeichen) unter dem original blizzard fragezeichen"): our "?" goes just
+  -- below the lowest of the map's own quest pins shown now - their level only read from the pins (not from the map's level manager,
+  -- see LM.Canvas), none shown: as before
+  local blizzQ
+  if type(WorldMapFrame.pinPools) == "table" then
+    for tpl, pool in pairs(WorldMapFrame.pinPools) do
+      if type(tpl) == "string" and tpl:find("Quest") and type(pool) == "table" and pool.EnumerateActive then
+        for p in pool:EnumerateActive() do
+          local lv = p.GetFrameLevel and p:GetFrameLevel()
+          if lv and (not blizzQ or lv < blizzQ) then blizzQ = lv end
+        end
+      end
+    end
+  end
   for _, s in ipairs(spotList) do
     local pin = acquire(child)
     pin.spot = s
@@ -705,7 +719,7 @@ function MQ.Refresh()
     local atlas = dq and (dq.raid and "raid" or "dungeon")
     if atlas and pin.badge.SetAtlas and pin.badge.atlas ~= atlas then pin.badge.atlas = atlas; pcall(pin.badge.SetAtlas, pin.badge, atlas) end
     pin.badge:SetShown(atlas and pin.badge.atlas == atlas or false)
-    pin.cleanupLevel = level + 10
+    pin.cleanupLevel = (blizzQ and #s.turnin > 0 and blizzQ > 1) and (blizzQ - 1) or (level + 10)
     pin:SetSize(size, size); pin:SetScale(scale); pin:SetFrameLevel(pin.cleanupLevel) -- above books and entrances (user 10.11.)
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", child, "TOPLEFT", (s.x / 100) * w / scale, -(s.y / 100) * h / scale)

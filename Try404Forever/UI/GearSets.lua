@@ -468,6 +468,10 @@ function UI.CreateGearSetView(body)
     UI.Confirm(string.format(L["Delete the gear set \"%s\"?"], set.name), function() if selected == set then pick(nil) end; GV.DeleteSet(set) end)
   end)
   local note = newText(right, "GameFontHighlightSmall", nil, DIM); note:SetPoint("TOPLEFT", 16, -146); note:SetPoint("RIGHT", -16, 0); note:SetWordWrap(true)
+  -- 6.14.0-beta25 (user 10.12.2026: "Quicktip ... SHIFT-Rightclick auf ein upgrade in den bags"): under the list, while that switch is on
+  local quick = newText(right, "GameFontHighlightSmall", nil, DIM); quick:SetPoint("BOTTOMLEFT", 16, 8); quick:SetPoint("RIGHT", -16, 0)
+  quick:SetWordWrap(true)
+  quick:SetText(string.format("|cffffd100%s|r %s", L["Quick tip:"], L["Shift + right-click an upgrade in your bags to add it to the gear set you wear."]))
   -- (beta51, user 07.12.2026: the old explanation "braucht man nicht"; the macro line of beta50 in the card read as if a macro was needed)
   local empty = newText(right, "GameFontHighlight", nil, DIM); empty:SetPoint("TOPLEFT", 16, -20); empty:SetPoint("RIGHT", -16, 0); empty:SetWordWrap(true)
 
@@ -530,6 +534,7 @@ function UI.CreateGearSetView(body)
     end
     list:SetHeight(math.max(1, -y))
     detail:SetShown(draft ~= nil); note:SetShown(draft ~= nil); fillBtn:SetShown(draft ~= nil); empty:SetShown(draft == nil)
+    quick:SetShown(#sets > 0 and FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gearSetQuick") and true or false)
     -- the character
     refreshHead()
     note:SetText(string.format(L["You can change your gear on the info bar or with this macro: %s"], "/try404 set " .. (selected and tostring(selected.name) or "\"setname\"")))

@@ -3,7 +3,7 @@
 ## Notes: All-in-one WoW Forever companion: dungeons, quests, loot, item sets and reputation rewards, Library Books, professions, talent planning, hunter pets and quality of life helpers.
 ## Author: Smoergi
 ## X-License: GPL-3.0-or-later
-## Version: 6.13.0
+## Version: 6.14.0
 ## IconTexture: Interface\AddOns\Try404Forever\Assets\minimap_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -72,6 +72,7 @@ Data\Dungeons\BarrowDeeps.lua
 Data\Dungeons\HyjalSummit.lua
 Data\Dungeons\OnyxiasLair.lua
 Data\DungeonQuestChains.lua
+Data\QuestObjectives.lua
 Data\QuestMissable.lua
 Data\DungeonEncounters.lua
 Data\DungeonWings.lua

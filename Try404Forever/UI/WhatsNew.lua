@@ -18,18 +18,24 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.12 (user 19.11.): Guild Games with special thanks to Gaelda, Ritter Roulade and Deaders, and "Smaller changes"
 -- (Skill-Up changes, low level quests, walking routes) - shown automatically once.
 -- 6.2.13 (user 21.11.): BiS List, Cheap Upgrades with the Cheap Upgrade Scan, the new stat weights - shown automatically once.
-local NEWS_ID = "6.8.1.2"
+local NEWS_ID = "6.14.0.1"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
-  { icon = "Interface\\Icons\\INV_Misc_Key_14", title = N"Dungeon keys and raid attunements", tab = "dungeons", attunements = true, button = N"Go to Attunements",
+  { icon = "Interface\\Icons\\INV_Jewelry_TrinketPVP_01", title = N"Trinket manager", tab = "qol", qol = "trinkets", button = N"Open trinket settings",
     lines = {
-      N"Follow the quest chain, check your progress, and open the map for each step.",
-      N"Find all key and attunement progress under Dungeons & Raids.",
+      N"Show both trinkets and their cooldowns. Left-click to use, right-click to swap out of combat.",
+      N"Shift-drag to move the bar. Adjust its size or save a pair under Quality of Life > Tools > Trinket manager.",
     } },
+  { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", title = N"Raids", tab = "dungeons", button = N"Open Dungeons",
+    lines = { N"New raid portraits and loot. Use tier tokens to preview matching T1 sets in the Armory." } },
+  { icon = "Interface\\Icons\\INV_Chest_Chain_04", title = N"Gear sets: quick add", tab = "armory", gearsets = true, button = N"Open Gear Sets",
+    lines = { N"Shift + right-click an upgrade in your bags to add it to the gear set you wear." } },
+  { icon = "Interface\\Icons\\INV_Misc_Book_09", title = N"Quest preparation",
+    lines = { N"Quest routes now show objectives and progress on the way to the dungeon entrance." } },
 }
 
 local frame
@@ -107,7 +113,7 @@ local function create()
         b:SetScript("OnClick", function()
           f:Hide(); if shotFrame then shotFrame:Hide() end
           if FLT.OpenPanel then FLT:OpenPanel(entry.tab) end
-          if entry.attunements and FLT.ShowAttunements then FLT.ShowAttunements() end
+          if entry.gearsets and UI.ArmoryGearSets then UI.ArmoryGearSets() end
           if entry.qol and UI.QoLSelect then UI.QoLSelect(entry.qol, entry.qolTarget) end
           if entry.sub and FLT.ShowProfessionSub then FLT.ShowProfessionSub(entry.sub) end
         end)

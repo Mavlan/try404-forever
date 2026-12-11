@@ -16,15 +16,7 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
-  bagsAH = "6.5.0",
-  restock = "6.5.0",
-  questLeftovers = "6.5.0",
-  mapFogTint = "6.5.0",
-  mmAutoClose = "6.5.0",
-  bisTip = "6.7.0", bisTipList = "6.7.0", ahScan = "6.7.0", -- (ahScan: the option is the OFA tab now, user 01.12. 17:26)
-  dockTimer = "6.9.0", flightRemind = "6.9.0", lmFlightCont = "6.9.0", deMats = "6.9.0", nodeSkillTip = "6.9.0", profCdAlert = "6.9.0",
-  craftTimeLeft = "6.9.0", questShiftOnly = "6.9.0", mapFade = "6.9.0",
-  bisTipClass = "6.11.0", bisTipSpec = "6.11.0", gearSets = "6.11.0", gearSetSpec = "6.11.0",
+  gearSetQuick = "6.14.0", -- Shift + right-click adds to the gear set (6.14.0-beta3)
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -929,6 +921,8 @@ local function createQoLPanel(parent)
   end
   -- beta22 (user 07.12.2026: "den button bitte dort bei Gear Value rein machen unter gear sets"; on by default)
   check(g, N"Equipping a set also picks its spec", N"Equip makes the set's spec the one the Gear Value compares for.", N"When you equip a gear set, its spec becomes the one the Gear Value compares for - in tooltips, the bags and the Gear Planner.", "gearSetSpec", 24)
+  -- 6.14.0-beta3 (user 09.12.2026: "ja mit option, standardmaessig an")
+  check(g, N"Shift + right-click adds to the gear set", N"Shift + right-click gear in your bags: add it to the set you wear and equip it.", N"Asks first. The item goes into the gear set you wear (or the one you equipped last) and is put on; rings and trinkets take an empty slot of the set or replace the one with the lower item level. Not in combat.", "gearSetQuick", 24)
   check(g, N"Arrow color by armor type", N"Yellow arrow for upgrades in a lighter armor type.", N"The green arrow stays for upgrades in the best armor type of your class. Upgrades in a lighter type get a yellow arrow: warriors and paladins wear plate from level 40 (mail before), hunters and shamans mail from 40 (leather before), rogues and druids leather. Cloaks, jewelry, shields and weapons are not affected. Needs \"Gear Value\".", "arrowTiers", 24)
   g = gItems
   check(g, N"Short green stats", N"Long \"Equip:\" lines as short stats, e.g. \"+1% Hit\".", N"\"Equip: Improves your chance to hit by 1%.\" becomes \"+1% Hit\", spell damage and healing get a line each, and \"Enchanted:\" lines put the number first. Lines it does not know stay as they are. Hover the item again after switching.", "shortStats")
@@ -1135,6 +1129,28 @@ local function createQoLPanel(parent)
     nil, nil, function(v) Q.Set("spellbookTrainer", v); local psf = rawget(_G, "PlayerSpellsFrame"); local b = type(psf) == "table" and psf.ofaTrainerButton; if b then b:SetShown(v) end end)
   -- POPUPS & ALERTS (moved from Settings, 5.6.8, user 22.10.)
   c = category("alerts", N"Popups & Alerts", "Interface\\Icons\\INV_Misc_Bell_01", N"Popups that come up on their own while you play.")
+  if UI.SetTrinketBarShown then
+    local t = tool("trinkets", N"Trinket manager", "Interface\\Icons\\INV_Jewelry_TrinketPVP_01", N"Show your two equipped trinkets and their cooldowns.")
+    t.get, t.set = UI.TrinketBarShown, UI.SetTrinketBarShown
+    local trinkets = group(t, N"Trinket manager")
+    check(trinkets, N"Show trinket bar", N"Left-click to use, right-click to change, and Shift-drag to move.", nil, nil, nil, t.get, t.set)
+    local size = row(trinkets, N"Size", nil)
+    local scale = dropButton(size, 100)
+    local function syncScale() scale:SetText(("%d%%"):format(UI.TrinketBarScale() * 100 + 0.5)) end
+    refreshers[#refreshers + 1] = syncScale
+    scale:SetScript("OnClick", function(self)
+      local options = {}
+      for _, percent in ipairs({75, 90, 100, 115, 130, 150}) do
+        options[#options + 1] = { key = percent, label = percent .. "%" }
+      end
+      UI.OpenDropDown(self, options, math.floor(UI.TrinketBarScale() * 100 + 0.5), function(percent)
+        UI.SetTrinketBarScale(percent / 100)
+        syncScale()
+      end, 100)
+    end)
+    button(row(trinkets, N"Reset position", nil), N"Reset", 100, nil, UI.ResetTrinketBarPosition)
+    button(row(trinkets, N"Trinket sets", nil), N"Open", 100, nil, UI.ToggleTrinketManager)
+  end
   g = group(tool("buffs", N"Buff reminder", "Interface\\Icons\\Spell_Holy_WordFortitude", N"A small popup when one of your buffs runs out.", "buffReminder"), N"Buff reminder")
   check(g, N"Buff reminder", N"A small popup when one of your buffs runs out.", N"Add your own buffs below (e.g. Demon Skin) with the time in seconds. When the buff has less time left, or has run out, a small popup says so; click its icon to cast the buff again (not in combat - there it only shows). It goes away by itself once you renew the buff. Drag the popup to move it.", "buffReminder")
   check2(g, { N"Sleep in cities", N"No buff reminder in the capitals.", N"Stormwind, Ironforge, Darnassus, Orgrimmar, Thunder Bluff and Undercity. Buffs that ran out there are shown once you leave.", "buffSleepCities" },
@@ -1322,12 +1338,12 @@ local function createQoLPanel(parent)
     button(r, N"Choose...", 90, N"Which cooldowns are tracked: untick the ones you do not care about (the one-hour transmutes, for example). They are left out of the alert, the info bar and Characters, for all characters.", function(self) if FLT.CraftCdMenu then FLT.CraftCdMenu(self) end end)
   end
   -- 6.9.0-beta7 (Discord deaders, 5 votes)
-  check(g, N"Time left while crafting", N"Shows how many crafts are left and how long they take, above the cast bar.", N"When you craft several items in a row (Create All, a number in the box): \"12 left - 0:36\" above your cast bar, worked out again with every craft.", "craftTimeLeft")
-  check(g, N"Nearby Library Book alerts", N"Popup when you are close to a missing library book.", nil, nil, nil,
+  check(g, N"Time left while crafting", N"Shows how many crafts are left and how long they take, above the cast bar.", N"When you craft several items in a row (Create All, a number in the box): \"12 left - 0:36\" above your cast bar, worked out again with every craft. An open Skill-Up guide shows it at its current step too.", "craftTimeLeft")
+  check(g, N"Nearby Library Book alerts", N"A chat line when you are close to a missing library book.", nil, nil, nil,
     function() return FLT.IsNearbyAlertsEnabled and FLT:IsNearbyAlertsEnabled() and true or false end,
     function(v) if FLT.SetNearbyAlertsEnabled then FLT:SetNearbyAlertsEnabled(v) end end)
   -- 6.2.7 (user 13.11.: "damit man es ausschalten kann waehrend man fliegt")
-  check(g, N"Not while flying", N"No book popup while you are on a flight path or flying mount.", nil, "bookAlertNoFlying", 24)
+  check(g, N"Not while flying", N"No book alert while you are on a flight path or flying mount.", nil, "bookAlertNoFlying", 24)
   check(g, N"Boat and zeppelin timer", N"A small window with the times while you stand at a ship dock or zeppelin tower.", N"Shows when the boat, zeppelin or airship of that dock arrives and leaves, counting down. It appears by itself near the dock and goes when you walk away; drag it where you like. The times are estimates from the server clock.", "dockTimer")
   check(g, N"Pet ability alerts (Hunter)", N"Popup when a beast nearby teaches a higher ability rank your pets can learn.", nil, nil, nil,
     function() return FLT.IsPetTeachAlertsEnabled and FLT:IsPetTeachAlertsEnabled() and true or false end,
@@ -1417,7 +1433,7 @@ local function createQoLPanel(parent)
     bagsfull = { 1.00, 0.55, 0.20 }, lootfeed = { 1.00, 0.85, 0.25 }, lowrank = { 0.70, 0.45, 1.00 }, buffs = { 0.30, 0.85, 0.85 }, gearvalue = { 0.35, 0.90, 0.45 } }
   local tiles = {}
   for _, t in ipairs(tools) do
-    local get = function() return Q.Get(t.mainKey) and true or false end
+    local get = t.get or function() return Q.Get(t.mainKey) and true or false end
     toolsCat.checks[#toolsCat.checks + 1] = get
     local col = TILE_COLOR[t.key] or { 0.9, 0.7, 0.3 }
     local b = CreateFrame("Button", nil, child); b:SetSize(TILE_W, TILE_H); b:Hide()
@@ -1445,7 +1461,8 @@ local function createQoLPanel(parent)
     local cb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate"))
     cb:SetSize(24, 24); cb:SetPoint("BOTTOMRIGHT", -12, 8)
     cb:SetScript("OnClick", function(self)
-      Q.Set(t.mainKey, self:GetChecked() and true or false)
+      local shown = self:GetChecked() and true or false
+      if t.set then t.set(shown) else Q.Set(t.mainKey, shown) end
       for _, f in ipairs(refreshers) do pcall(f) end -- the same switch inside the tool's page
       updateCounts()
     end)
@@ -1541,7 +1558,8 @@ local function createQoLPanel(parent)
       for i, b in ipairs(tiles) do
         local col, rw = (i - 1) % 3, math.floor((i - 1) / 3)
         b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4 + col * (TILE_W + TILE_GAP), y - 4 - rw * (TILE_H + TILE_GAP)); b:Show()
-        local on = Q.Get(b.tool.mainKey) and true or false -- switched inside the tool's page meanwhile
+        local on
+        if b.tool.get then on = b.tool.get() else on = Q.Get(b.tool.mainKey) end -- switched inside the tool's page meanwhile
         b.cb:SetChecked(on); b.icon:SetDesaturated(not on)
       end
       y = y - 4 - math.ceil(#tiles / 3) * (TILE_H + TILE_GAP)

@@ -1049,9 +1049,12 @@ local function setDB(create)
   return t
 end
 local EMPTY = {}
+local fixHands -- (below, at GV.PutItem)
 function GV.Sets()
   if Who.Data and Who.Data() then return EMPTY end
-  return setDB() or EMPTY
+  local t = setDB()
+  if t then fixHands(t) end
+  return t or EMPTY
 end
 -- something about the sets changed: the pairs, every Value that compares with a set, the arrows; listeners (the Gear Sets page)
 local setWatch = {}
@@ -1139,14 +1142,46 @@ end
 -- the set's own icon (a texture path or file ID; nil = the icon of its weapon / chest / head)
 function GV.SetSetIcon(set, tex) set.icon = tex; setsChanged() end
 -- an item into a slot of an items table (link = nil: the slot is empty); also for the Gear Sets page's unsaved copy
+-- 6.14.0-beta26 (user 10.12.2026: "das gleiche schild in main- und offhand ... keine schilde und 'getragen in offhand' auf die mainhand ...
+-- keine gegenstaende die mainhand only sind in die offhand"): the hand an item may go into, by its equip location
+local MH_ONLY = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true }
+local OH_ONLY = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
+local function equipLoc(l)
+  local id = l and tonumber(tostring(l):match("item:(%d+)"))
+  return id and select(4, GetItemInfoInstant(id)) or nil
+end
+-- puts an item into a set's slot; a hand item goes into the hand it belongs to -> the slot it went into
 function GV.PutItem(items, slot, link)
+  local loc = link and equipLoc(link)
+  if slot == 16 and OH_ONLY[loc] then slot = 17 elseif slot == 17 and MH_ONLY[loc] then slot = 16 end
   items[slot] = itemString(link)
+  local function twoHand(l) return equipLoc(l) == "INVTYPE_2HWEAPON" end
   if slot == 16 then -- its two-hander empties the off hand
-    local mh = items[16] and tonumber(items[16]:match("item:(%d+)"))
-    if mh and select(4, GetItemInfoInstant(mh)) == "INVTYPE_2HWEAPON" then items[17] = nil end
+    if twoHand(items[16]) then items[17] = nil end
+  elseif slot == 17 and items[17] and twoHand(items[16]) then
+    -- an off-hand item (shield, held item, second weapon) empties a two-hander in the main hand, as the game does (6.14.0-beta1,
+    -- user 09.12.2026: "man sollte aber nicht eine 2h waffe und ein schild anlegen koennen im gear set")
+    items[16] = nil
+  end
+  return slot
+end
+-- sets saved before beta26 may hold an off-hand item in the main hand or a main-hand weapon in the off hand: put right once a session
+local handsFixed
+fixHands = function(list)
+  if handsFixed then return end
+  handsFixed = true
+  for _, s in ipairs(list) do
+    local it = type(s) == "table" and type(s.items) == "table" and s.items
+    if it then
+      if it[16] and OH_ONLY[equipLoc(it[16])] then
+        if not it[17] then it[17] = it[16] end
+        it[16] = nil
+      end
+      if it[17] and MH_ONLY[equipLoc(it[17])] then it[17] = nil end
+    end
   end
 end
-function GV.SetSlot(set, slot, link) GV.PutItem(set.items, slot, link); setsChanged() end
+function GV.SetSlot(set, slot, link) local s = GV.PutItem(set.items, slot, link); setsChanged(); return s end
 -- "Save" on the Gear Sets page: the edited copy { name, icon, specs, items } becomes the set
 -- -> true, or false when the name is empty or taken (nothing is saved then)
 function GV.SaveSet(set, draft)
@@ -1180,7 +1215,7 @@ function GV.WornSet()
   return bySpec or first
 end
 function GV.SetWorn(set)
-  for _, slot in ipairs(SET_SLOTS) do
+  for _, slot in ipairs(set.trinketSlots or SET_SLOTS) do
     if itemSig(wornLink(slot)) ~= itemSig(set.items[slot] or nil) then return false end
   end
   return true
@@ -1222,7 +1257,7 @@ function GV.EquipSet(set, again)
   local mhID = set.items[16] and tonumber(set.items[16]:match("item:(%d+)"))
   local twoHand = mhID and select(4, GetItemInfoInstant(mhID)) == "INVTYPE_2HWEAPON"
   if ClearCursor then ClearCursor() end
-  for _, slot in ipairs(SET_SLOTS) do
+  for _, slot in ipairs(set.trinketSlots or SET_SLOTS) do
     local want = set.items[slot]
     local sig = want and itemSig(want)
     if sig and not done[slot] and itemSig(wornLink(slot)) ~= sig then
@@ -1268,6 +1303,7 @@ function GV.EquipSet(set, again)
     equipFor, equipTries = set, 3 -- (a second click meanwhile: both timers share these three tries)
     C_Timer.After(0.5, equipAgain)
   end
+  if set.trinketSlots then return missing, stuck end
   if type(OneForAllCharDB) == "table" then OneForAllCharDB.gearSetLast = set.name end -- (GV.WornSet)
   if FLT.InfoBar and FLT.InfoBar.Refresh then FLT.InfoBar.Refresh("gearsets") end -- (same items as the worn set: no gear event follows)
   -- beta21 (user 07.12.2026: "ein schalter ... bei Gear Sets (standardmaessig an) der auch die jeweilige spezialisierung gleich
@@ -1469,6 +1505,141 @@ function GV.Debug(itemString)
     ((sd and sd ~= 0) and ("  (" .. string.format(L["set bonus %+.1f"], sd) .. ")") or ""))
 end
 
+-- Shift + right-click on a piece of gear in the bags (6.14.0-beta2, user 09.12.2026: "per umschalt rechtsklick auf items im inventar
+-- ... das teil anzuziehen und direkt dem aktuellen getragenen set hinzuzufuegen ... ein kleines popup"): asks, then puts the item into
+-- the set that is on (GV.WornSet, else the one equipped last) and equips the set - only that slot changes. Shift + right-click on a
+-- bag item does nothing in the game itself (it is the "socket item" click). Only from a bag slot: the game's bags pass the item's
+-- place, Baganator / Bagnon buttons are known by their fields; OneForAll's own item lists call HandleModifiedItemClick too and are
+-- left alone.
+local EQUIP_SLOT = { INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WAIST = 6,
+  INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10, INVTYPE_FINGER = 11, INVTYPE_TRINKET = 13, INVTYPE_CLOAK = 15,
+  INVTYPE_WEAPON = 16, INVTYPE_2HWEAPON = 16, INVTYPE_WEAPONMAINHAND = 16, INVTYPE_SHIELD = 17, INVTYPE_WEAPONOFFHAND = 17,
+  INVTYPE_HOLDABLE = 17, INVTYPE_RANGED = 18, INVTYPE_RANGEDRIGHT = 18, INVTYPE_THROWN = 18, INVTYPE_RELIC = 18 }
+local function fromBag(itemLocation)
+  if type(itemLocation) == "table" and itemLocation.IsBagAndSlot then
+    local ok, yes = pcall(itemLocation.IsBagAndSlot, itemLocation); if ok and yes then return true end
+  end
+  local foci = GetMouseFoci and GetMouseFoci()
+  local f = (type(foci) == "table" and foci[1]) or (GetMouseFocus and GetMouseFocus())
+  return type(f) == "table" and (f.GetBagID or f.BGR or f.GetBag or f.bagID) and true or false
+end
+-- which slot of a pair (rings, trinkets) the item takes: an empty one of the set, else the one with the lower item level
+local function pickSlot(set, slot)
+  local other = PARTNER[slot]
+  if not other or slot == 16 then return slot end
+  local a, b = set.items[slot], set.items[other]
+  if not a then return slot elseif not b then return other end
+  local la = select(4, GetItemInfo(a)) or 0
+  local lb = select(4, GetItemInfo(b)) or 0
+  return (lb < la) and other or slot
+end
+-- the first bag place of an item (ID + random suffix)
+local function findInBags(sig)
+  if not sig then return end
+  local C = C_Container
+  local slots, bagLink = (C and C.GetContainerNumSlots) or _G.GetContainerNumSlots, (C and C.GetContainerItemLink) or _G.GetContainerItemLink
+  if not (slots and bagLink) then return end
+  for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+    for i = 1, tonumber(slots(bag)) or 0 do
+      if itemSig(FLT.Str(bagLink(bag, i))) == sig then return bag, i end
+    end
+  end
+end
+local function isBound(bag, i)
+  local C = C_Container
+  if C and C.GetContainerItemInfo then
+    local ok, info = pcall(C.GetContainerItemInfo, bag, i)
+    if ok and type(info) == "table" and info.isBound ~= nil then return info.isBound end
+  end
+  if C_Item and C_Item.IsBound and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+    local ok, yes = pcall(C_Item.IsBound, ItemLocation:CreateFromBagAndSlot(bag, i)); if ok then return yes end
+  end
+  return true -- (unknown: treated as bound - the game asks itself then)
+end
+local bindWait -- until then the game's "bind it to you?" for our equip is confirmed (GetTime)
+do
+  local bf = CreateFrame("Frame")
+  pcall(bf.RegisterEvent, bf, "EQUIP_BIND_CONFIRM"); pcall(bf.RegisterEvent, bf, "AUTOEQUIP_BIND_CONFIRM")
+  bf:SetScript("OnEvent", function(_, _, slot)
+    if not bindWait or (GetTime and (tonumber(GetTime()) or 0) > bindWait) then bindWait = nil; return end
+    bindWait = nil
+    if EquipPendingItem then EquipPendingItem(slot) end
+    if StaticPopup_Hide then StaticPopup_Hide("EQUIP_BIND"); StaticPopup_Hide("AUTOEQUIP_BIND") end
+  end)
+end
+function GV.QuickAdd(link, itemLocation)
+  link = FLT.Str(link)
+  if not (FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gearSetQuick")) then return end -- (switch in Quality of Life, 6.14.0-beta3)
+  if not (link and IsShiftKeyDown and IsShiftKeyDown()) then return end
+  if not (GetMouseButtonClicked and GetMouseButtonClicked() == "RightButton") then return end
+  if not fromBag(itemLocation) then return end
+  local id = tonumber(link:match("item:(%d+)"))
+  local loc = id and select(4, GetItemInfoInstant(id))
+  local slot = loc and EQUIP_SLOT[loc]
+  if not slot then return end
+  local say = FLT.Msg or print
+  local set = GV.WornSet()
+  if not set then
+    local last = type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSetLast
+    for _, s2 in ipairs(GV.Sets()) do if s2.name == last then set = s2 break end end
+  end
+  if not set then say(L["You are not wearing a gear set. Make one in Armory > Gear Sets."]); return end
+  if InCombatLockdown and InCombatLockdown() then say(L["Not in combat"]); return end
+  local base = slot
+  slot = pickSlot(set, slot)
+  local name = (GetItemInfo(link)) or link
+  local bag, bi = findInBags(itemSig(link))
+  local unbound = bag and not isBound(bag, bi)
+  -- the question names the set with its icon and spec(s) (6.14.0-beta5, user 09.12.2026: "in dem popup das icon fuer den spec noch schoen")
+  local specs = {}
+  for _, o in ipairs(GV.OtherSpecs()) do if type(set.specs) == "table" and set.specs[o.key] then specs[#specs + 1] = o.label end end
+  local setText = "|T" .. tostring(GV.SetIcon(set)) .. ":18:18:0:0|t |cffffd100" .. set.name .. "|r" .. (#specs > 0 and (" (" .. table.concat(specs, ", ") .. ")") or "")
+  local text = string.format(L["Add %s to the gear set %s and equip it now?"], link, setText)
+  if unbound then text = text .. "\n|cffff8040" .. L["Equipping it binds it to you."] .. "|r" end
+  -- 6.14.0-beta26 (user 10.12.2026: "items die fuer mehrere sets ein upgrade sind ... die koennte man ja im popup vorschlagen"): the other
+  -- sets it is an upgrade for (the same check as the blue bag arrow) as ticks, all ticked; they get the item too, only the worn set equips it
+  local extras, checks, seen = {}, nil, { [set] = true }
+  for _, p in ipairs(GV.SetPairs()) do
+    if not seen[p.set] then
+      otherUp = otherUp or {}
+      otherUp[1], otherUp[2], otherUp[3] = id, link, false
+      GV.WithSpec(p.key, probeUp, p.set)
+      if otherUp[3] then
+        seen[p.set] = true
+        extras[#extras + 1] = p.set
+        checks = checks or {}
+        checks[#checks + 1] = { "|T" .. tostring(GV.SetIcon(p.set)) .. ":16:16:0:0|t " .. p.set.name .. " (" .. tostring(p.label) .. ")", true }
+      end
+    end
+  end
+  if checks then text = text .. "\n\n" .. L["It is an upgrade for these gear sets too:"] end
+  local UIx = FLT.UI
+  if UIx and UIx.Confirm then
+    UIx.Confirm(text, function(ticked)
+      if InCombatLockdown and InCombatLockdown() then say(L["Not in combat"]); return end
+      for i, s2 in ipairs(extras) do
+        if not ticked or ticked[i] ~= false then GV.SetSlot(s2, pickSlot(s2, base), link) end
+      end
+      GV.SetSlot(set, slot, link)
+      if OneForAllCharDB then OneForAllCharDB.gearSetLast = set.name end
+      -- beta5 (user 09.12.2026: "wenn ich equip mache, klackt es 4 mal und der gegenstand wird nicht angezogen ... weil das noch nicht
+      -- seelengebunden ist"): only this item goes on, without clearing the cursor right away - a Bind on Equip item first asks the game's
+      -- "bind it to you?" (EQUIP_BIND_CONFIRM), which our question already answered: it is confirmed once, for this slot
+      local b2, i2 = findInBags(itemSig(link))
+      if not b2 then return end
+      if unbound then bindWait = (GetTime and tonumber(GetTime()) or 0) + 3 end
+      local pick = (C_Container and C_Container.PickupContainerItem) or _G.PickupContainerItem
+      if ClearCursor then ClearCursor() end
+      pick(b2, i2)
+      if EquipCursorItem then EquipCursorItem(slot) elseif PickupInventoryItem then PickupInventoryItem(slot) end
+    end, L["Equip"], nil, nil, nil, checks)
+  end
+  return name
+end
+if hooksecurefunc and HandleModifiedItemClick then
+  hooksecurefunc("HandleModifiedItemClick", function(link, itemLocation) FLT.SafeCall("GearSets", GV.QuickAdd, link, itemLocation) end)
+end
+
 -- refresh: talents / level change the weights, gear changes the worn values
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED",
@@ -1487,4 +1658,4 @@ function GV.Retarget()
   GV._reset(); wipe(alt)
   if FLT.GearMarks and FLT.GearMarks.Refresh then FLT.SafeCall("GearMarks", FLT.GearMarks.Refresh) end
 end
-GV._reset = function() W = nil; setWorn = nil; pairList = nil; baseGear = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); wipe(rangedHits); bagDirty = true end -- tests
+GV._reset = function() W = nil; setWorn = nil; pairList = nil; baseGear = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); wipe(rangedHits); bagDirty = true; handsFixed = nil end -- tests

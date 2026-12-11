@@ -28,7 +28,7 @@
 - **副本底图**：使用暴雪羊皮纸地图和 Santiago Reyes 授权的手绘地图。
 
 
-> 当前源码与 [CurseForge 6.13.0.1 提交包](https://www.curseforge.com/wow/addons/try404/files/10173385) 对应。
+> 当前源码与 [CurseForge 6.14.0.1 提交包](https://www.curseforge.com/wow/addons/try404/files) 对应。
 
 ## 装备、套装与声望
 
@@ -40,7 +40,7 @@
 - **愿望清单**：收藏想要的装备，在副本掉落列表和追踪器中查看星标。
 - **套装与声望奖励**：按职业查看套装、部件和套装效果，以及不同声望阶段的奖励。
 - **附魔与装备强化**：浏览适用的附魔、护甲片和其他强化，辅助规划后续提升。
-- **毕业装备与满级准备**：查看已收录的毕业装备参考和 60 级准备资料。评分与推荐是参考，实际选择仍需结合天赋、定位和游戏环境。
+- **毕业装备**：查看已收录的毕业装备参考。评分与推荐是参考，实际选择仍需结合天赋、定位和游戏环境。
 
 ## 专业技能与拍卖行
 
@@ -207,7 +207,7 @@ Bring gear research, dungeon routes, profession planning and optional everyday t
 - **Wishlist**: Save desired items and see stars in supported dungeon loot views and the tracker.
 - **Sets and reputation rewards**: Browse set pieces, bonuses and rewards by standing.
 - **Enchants and upgrades**: Explore applicable enchants, armor kits and other enhancements.
-- **Best-in-slot and level 60 preparation**: Use the included lists and preparation notes as references; actual choices depend on your role, talents and circumstances.
+- **Best-in-slot gear**: Use the included gear lists as references; actual choices depend on your role, talents and circumstances.
 
 ## Professions and the auction house
 

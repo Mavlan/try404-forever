@@ -198,7 +198,8 @@ tools/dungeon-gen/early_rebuild.py and early_chains.py:
 Generated with tools/dungeon-gen/raids.py and tools/trainer-gen/trainer_spells.py:
 - Raid list, sizes and opening date: Blizzard (BlizzCon 2026, 2026-2027
   roadmap) as listed on wowforevertalents.com.
-- Boss names of Barrow Deeps and Hyjal Summit: wowtbc.gg Forever loot tables.
+- Boss names and boss loot of Barrow Deeps and Hyjal Summit and the WoW Forever drops of Onyxia: wowtbc.gg Forever
+  raid loot tables (10.12.2026, after the raids opened on 9 December 2026).
 - Onyxia's Lair: quests, NPC positions and the drops known so far from
   QuestieDB Forever; rewards from wowforevertalents.com; item names, slots and
   qualities from the Wowhead tooltip API; entrance from QuestieDB Forever.

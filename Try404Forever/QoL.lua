@@ -35,6 +35,7 @@ local DEFAULTS = {
   bagsAH = true, -- value full-bag items using auction prices
   bisTip = true, bisTipList = "preraid",
   gearSetSpec = true, bisTipClass = false, bisTipSpec = false,
+  gearSetQuick = true,
   hideAppearance = false, -- hide "You haven't collected this appearance" in item tooltips: off (user 01.11.)
   questSellCoin = false, -- gold coin on the quest reward with the best sell price: on (user 02.11.)
   infoBarScale = 100, -- info bar size in % (6.2.2, slider; 100 = as before)

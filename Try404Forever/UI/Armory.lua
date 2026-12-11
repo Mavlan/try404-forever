@@ -61,7 +61,8 @@ local STATUS = {
   -- sets marked "not in Forever yet" show no note any more (6.2.14-beta4, user 21.11.: "den Hinweis Not in forever yet ...
   -- bitte entfernen"); the colour stays for factions that are not in Forever yet
   [0] = { c = {0.62, 0.50, 0.46} },
-  [2] = { text = N"Source not known yet", c = {0.95, 0.70, 0.28}, tip = N"A set made for WoW Forever. Where its pieces drop is not known yet." },
+  -- the "Source not known yet" note of Forever sets is gone too (6.14.0-beta27, user 10.12.2026: "source not known yet.. entfernen")
+  [2] = { c = {0.95, 0.70, 0.28} },
 }
 local RANK_LABEL = { [3] = N"Neutral", [4] = N"Friendly", [5] = N"Honored", [6] = N"Revered", [7] = N"Exalted" }
 local RANK_COLOR = { [3] = {0.85, 0.85, 0.85}, [4] = {0.30, 0.85, 0.30}, [5] = {0.30, 0.85, 0.55}, [6] = {0.30, 0.75, 0.85}, [7] = {0.75, 0.55, 1.00} }
@@ -805,7 +806,6 @@ local function createArmoryPanel(parent)
       local info = string.format(L["%d / %d owned"], owned, total)
       if s.arm then info = info .. "  " .. FLT.DOT .. "  " .. L[s.arm] end
       if s.lv then info = info .. "  " .. FLT.DOT .. "  " .. string.format(L["Lvl %d"], s.lv) end
-      if s.st == 2 then info = info .. "  " .. FLT.DOT .. "  |cfff2b347" .. L["no source yet"] .. "|r" end
       r.sub:SetText(info)
       r.card:SetSelected(s == sel)
     end
@@ -863,7 +863,7 @@ local function createArmoryPanel(parent)
     if #cls > 0 and #cls < 9 then parts[#parts + 1] = table.concat(cls, ", ") end
     dSub:SetText(table.concat(parts, "  " .. FLT.DOT .. "  "))
     local st = STATUS[s.st]
-    if s.st == 0 then dStatus:SetText("") -- no note any more (6.2.14-beta4), and no "obtainable" claim either
+    if s.st == 0 or s.st == 2 then dStatus:SetText("") -- no note any more (6.2.14-beta4 / 6.14.0-beta27), and no "obtainable" claim either
     elseif st then dStatus:SetText(L[st.text] .. ": " .. L[st.tip]); dStatus:SetTextColor(FLT.TextC(unpack(st.c)))
     else dStatus:SetText(L["Obtainable in WoW Forever"]); dStatus:SetTextColor(0.35, 0.85, 0.35) end
     local owned, equipped, total = setProgress(s)
@@ -1224,6 +1224,15 @@ local function createArmoryPanel(parent)
   -- NAVIGATION ---------------------------------------------------------------
   -- the info bar's Reals element: the Reputation list on Pix Xizzix's rewards (6.11.0)
   UI.ArmoryReals = function() selectedFaction = "reals"; show("rep") end
+  -- Raid Sets > Forever T1 for one of the given classes (yours when it is among them) - the tier tokens of the raids (6.14.0-beta8)
+  UI.ArmoryShowTier = function(classes)
+    local mine = playerClass()
+    local pick = classes and classes[1] or mine
+    for _, c in ipairs(classes or {}) do if c == mine then pick = mine end end
+    P.class = pick; paintClassButtons()
+    tabPick.raid = 1; selectedSet.raid = nil
+    show("raid")
+  end
   show = function(key)
     current = key
     hideViews(); setNav(key)

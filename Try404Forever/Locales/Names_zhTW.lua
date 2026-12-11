@@ -6007,6 +6007,7 @@ FLT.NAME_LOCALES.zhTW = function() return {
 ["Cinder"]="灰燼",
 ["Council of Thorns"]="荊棘議會",
 ["Deathless Marrow"]="不死之髓",
+["Chillhowl"]="寒嚎",
 ["Deepscar Matriarch"]="深痕主母",
 ["Del'lynar Songwood"]="德琳娜·歌木",
 ["Destruction in Deadmines"]="死亡礦井的破壞",

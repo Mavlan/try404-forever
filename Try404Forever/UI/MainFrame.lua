@@ -50,7 +50,6 @@ function UI.PanelKeyOf(f)
 end
 
 local function setPanelTab(tab)
-  if tab == "level60" and UI.CanOpenLevel60 and not UI.CanOpenLevel60(UnitLevel and UnitLevel("player")) then return end
   activeTab = tab or defaultTab()
   ensurePanel(activeTab)
   -- remember the tab per character: the window opens on it next time
@@ -320,11 +319,11 @@ end
 -- Start tab: the last used tab of this character, else the first shown tab.
 function defaultTab()
   local last = type(OneForAllCharDB) == "table" and OneForAllCharDB.lastTab
-  if type(last) == "string" and last ~= "settings" and UI.IsTabVisible(last) and (last ~= "level60" or not UI.CanOpenLevel60 or UI.CanOpenLevel60(UnitLevel and UnitLevel("player"))) then
+  if type(last) == "string" and last ~= "settings" and UI.IsTabVisible(last) then
     for _, spec in ipairs(UI.panels) do if spec.key == last then return last end end
   end
   for _, spec in ipairs(UI.SortableTabs()) do
-    if UI.IsTabVisible(spec.key) and (spec.key ~= "level60" or not UI.CanOpenLevel60 or UI.CanOpenLevel60(UnitLevel and UnitLevel("player"))) then return spec.key end
+    if UI.IsTabVisible(spec.key) then return spec.key end
   end
   return "settings"
 end
@@ -361,10 +360,6 @@ function UI.LayoutTabs()
       elseif UI.IsTabVisible(spec.key) then
         local w = b:ContentWidth() + 2 * pad
         b:SetPoint("TOPLEFT", x, -HDR.tabTop); b:SetWidth(w); b:Show()
-        if spec.key == "level60" then
-          b:SetActive(spec.key == activeTab)
-          if UI.CanOpenLevel60 and not UI.CanOpenLevel60(UnitLevel and UnitLevel("player")) then b._label:SetTextColor(0.5,0.5,0.5) end
-        end
         x = x + w + HDR.tabGap
       else
         b:Hide()
@@ -682,14 +677,6 @@ local function buildUI()
       ic:SetSize(19, 19); ic:SetPoint("CENTER"); FLT.SetTex(ic, spec.icon)
       b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(L[spec.label]); GameTooltip:Show()
-      end)
-      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    if key == "level60" then
-      b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Level 60 Preparation"], 1, 0.82, 0)
-        if UI.CanOpenLevel60 and not UI.CanOpenLevel60(UnitLevel and UnitLevel("player")) then GameTooltip:AddLine(L["Unlocks at level 60."], 1, 1, 1) end
-        GameTooltip:Show()
       end)
       b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
