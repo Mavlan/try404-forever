@@ -2,6 +2,14 @@
 local _, FLT = ...
 FLT.LOCALES = FLT.LOCALES or {}
 FLT.LOCALES.zhTW = function() return {
+  ["Raid boss strategies"] = "團本首領打法攻略",
+  ["Open Barrow Deeps"] = "開啟深邃獸穴",
+  ["Open Bosses & Loot and click Strategy beside a boss in Barrow Deeps, Hyjal Summit or Onyxia's Lair."] = "進入深邃獸穴、海加爾峰或奧妮克希亞的巢穴，在「首領與戰利品」中點擊首領旁的「打法攻略」。",
+  ["19 guides and 3 previews"] = "19 份攻略，3 份機制預覽",
+  ["Switch positioning diagrams and read tips for tanks, melee, ranged and healers. Tank notes explain assignments and swaps."] = "切換站位圖，查看坦克、近戰、遠程和治療要點。坦克頁單獨說明主副坦分工和換坦時機。",
+  ["The last three Barrow Deeps encounters are previews. Their tactics are unverified and chat drafts are disabled."] = "深邃獸穴最後三場戰鬥僅提供機制預覽，打法尚待實戰驗證，暫不提供喊話。",
+  ["Bilingual raid callouts"] = "中英文團隊喊話",
+  ["Switch languages inside the guide. Click Send to draft a short callout in that language, then press Enter to send."] = "攻略可獨立切換中英文。點擊「發送」將目前語言的短句填入聊天框，確認後按 Enter 送出。",
   ["%s rank %d -> %d: %s"] = "%s 等級 %d → %d：%s",
   ["A chat line when you are close to a missing library book."] = "靠近尚未收集的藏書時，在聊天欄提示。",
   ["Add %s to the gear set %s and equip it now?"] = "將 %s 加入裝備方案 %s 並立即裝備嗎？",

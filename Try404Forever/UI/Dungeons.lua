@@ -72,6 +72,545 @@ local handleDungeonItemClick = H.handleDungeonItemClick
 local dungeonItemIcon = H.dungeonItemIcon
 local setBossPortrait = UI.setBossPortrait
 
+local chillText={
+zhCN={
+  "打法攻略",
+  "寒嚎",
+  "全团要点",
+  "坦克",
+  "近战输出",
+  "远程输出",
+  "治疗",
+  "攻略参考",
+  "单阶段 · 建议 2 坦克 / 2 治疗 / 6 输出",
+  "开怪站位 · 预留退路",
+  "坦克选好场边的起点，给全团留出往外跑的空地。全程与队友相隔至少 5 码，别把雪球和冰刺伤害带给身边的人。",
+  "吸人时就跑 · 极寒风暴",
+  "极寒风暴会把人拉向寒嚎，暴风雪同时造成持续伤害。立刻沿空地向外跑，吸力结束前必须离首领超过 20 码。",
+  "重击后再回位 · 狂怒猛击",
+  "吸人结束紧接着就是范围重击，地上会留下冰面。等重击落地，跟随坦克转到干净区域，重新分散。",
+  "换坦 · 霜冻重击",
+  "霜冻重击每次命中都会叠加刺骨严寒，每层使后续霜冻重击伤害提高 2%，整场不消失。两坦轮流承伤，下一击有危险就提前喊换。",
+  "减伤与走位",
+  "高层时在霜冻重击命中前开启减伤，提醒治疗准备补血。吸人时坦克也要跑出 20 码，别硬吃狂怒猛击。",
+  "沿场边移动",
+  "每轮重击后把首领带到相邻的空地。让旧冰面留在身后，避免下一轮全团只能往冰面上跑。",
+  "分散站位 · 冰刺突起",
+  "沿首领两侧分开站，别挤在同一个点。看到冰刺朝自己移动时，远离队友并确保血量安全。",
+  "吸人时停手 · 极寒风暴",
+  "提前选好没有冰面的退路，吸人一开始就跑。别贪最后一下，等狂怒猛击落地再贴回去。",
+  "雪球点名 · 投掷雪球",
+  "被点名时看施法条。读条结束、雪球飞出后，离开原地至少 5 码。别跑进其他人的位置。",
+  "暴风雪 · 保持射程",
+  "吸人结束前要离首领超过 20 码。治疗压力大时可以继续退到约 35 码范围外避开暴风雪，注意别跑出治疗范围。",
+  "预留移动空间",
+  "平时相隔至少 5 码。移动时看清冰刺和旧冰面，别让全队从同一条窄路撤退。",
+  "单体急救 · 霜冻重击",
+  "盯住当前坦克的刺骨严寒层数，预读大治疗，让治疗在霜冻重击后落下。换坦时及时切换目标。",
+  "团刷 · 暴风雪",
+  "吸人前尽量抬满全团，移动中用瞬发治疗。自己也要在吸人结束前跑出 20 码，重击之后再补齐全团血量。",
+  "冰刺点名 · 冰刺突起",
+  "留意地面移动的冰刺，优先补血量不满的目标。治疗之间分开站，兼顾两侧撤退的队友。",
+  "分散站位",
+  "向外撤离",
+  "换位再战",
+  "分散至少 5 码",
+  "雪球飞出后再离开原位。冰刺靠近时，别往队友身边跑。",
+  "跑到 20 码以外",
+  "吸力结束就会猛击。沿箭头向外跑，别等吸人结束才走。",
+  "避开残冰再回位",
+  "坦克把寒嚎带到空地，其他人跟进并重新分散。",
+  "站位示意",
+  "首领",
+  "队员",
+  "危险区",
+  "残冰",
+  "每层 +2%",
+  "分散 5 码",
+  "撤离 20 码外",
+  "团队配置",
+  "坦克 2   治疗 2   输出 6",
+  "首领技能",
+  "冰刺突起",
+  "极寒风暴",
+  "狂怒猛击",
+  "暴风雪",
+  "霜冻重击",
+  "刺骨严寒",
+  "投掷雪球",
+},
+zhTW={
+  "打法攻略",
+  "寒嚎",
+  "全團要點",
+  "坦克",
+  "近戰輸出",
+  "遠程輸出",
+  "治療",
+  "攻略參考",
+  "單階段 · 建議 2 坦克 / 2 治療 / 6 輸出",
+  "開怪站位 · 預留退路",
+  "坦克選好場邊的起點，給全團留出往外跑的空地。全程與隊友相隔至少 5 碼，別把雪球和冰刺傷害帶給身邊的人。",
+  "吸人時就跑 · 極寒風暴",
+  "極寒風暴會把人拉向寒嚎，暴風雪同時造成持續傷害。立刻沿空地向外跑，吸力結束前必須離首領超過 20 碼。",
+  "重擊後再回位 · 狂怒猛擊",
+  "吸人結束緊接着就是範圍重擊，地上會留下冰面。等重擊落地，跟隨坦克轉到乾淨區域，重新分散。",
+  "換坦 · 霜凍重擊",
+  "霜凍重擊每次命中都會疊加刺骨嚴寒，每層使後續霜凍重擊傷害提高 2%，整場不消失。兩坦輪流承傷，下一擊有危險就提前喊換。",
+  "減傷與走位",
+  "高層時在霜凍重擊命中前開啓減傷，提醒治療準備補血。吸人時坦克也要跑出 20 碼，別硬吃狂怒猛擊。",
+  "沿場邊移動",
+  "每輪重擊後把首領帶到相鄰的空地。讓舊冰面留在身後，避免下一輪全團只能往冰面上跑。",
+  "分散站位 · 冰刺突起",
+  "沿首領兩側分開站，別擠在同一個點。看到冰刺朝自己移動時，遠離隊友並確保血量安全。",
+  "吸人時停手 · 極寒風暴",
+  "提前選好沒有冰面的退路，吸人一開始就跑。別貪最後一下，等狂怒猛擊落地再貼回去。",
+  "雪球點名 · 投擲雪球",
+  "被點名時看施法條。讀條結束、雪球飛出後，離開原地至少 5 碼。別跑進其他人的位置。",
+  "暴風雪 · 保持射程",
+  "吸人結束前要離首領超過 20 碼。治療壓力大時可以繼續退到約 35 碼範圍外避開暴風雪，注意別跑出治療範圍。",
+  "預留移動空間",
+  "平時相隔至少 5 碼。移動時看清冰刺和舊冰面，別讓全隊從同一條窄路撤退。",
+  "單體急救 · 霜凍重擊",
+  "盯住當前坦克的刺骨嚴寒層數，預讀大治療，讓治療在霜凍重擊後落下。換坦時及時切換目標。",
+  "團刷 · 暴風雪",
+  "吸人前儘量抬滿全團，移動中用瞬發治療。自己也要在吸人結束前跑出 20 碼，重擊之後再補齊全團血量。",
+  "冰刺點名 · 冰刺突起",
+  "留意地面移動的冰刺，優先補血量不滿的目標。治療之間分開站，兼顧兩側撤退的隊友。",
+  "分散站位",
+  "向外撤離",
+  "換位再戰",
+  "分散至少 5 碼",
+  "雪球飛出後再離開原位。冰刺靠近時，別往隊友身邊跑。",
+  "跑到 20 碼以外",
+  "吸力結束就會猛擊。沿箭頭向外跑，別等吸人結束才走。",
+  "避開殘冰再回位",
+  "坦克把寒嚎帶到空地，其他人跟進並重新分散。",
+  "站位示意",
+  "首領",
+  "隊員",
+  "危險區",
+  "殘冰",
+  "每層 +2%",
+  "分散 5 碼",
+  "撤離 20 碼外",
+  "團隊配置",
+  "坦克 2   治療 2   輸出 6",
+  "首領技能",
+  "冰刺突起",
+  "極寒風暴",
+  "狂怒猛擊",
+  "暴風雪",
+  "霜凍重擊",
+  "刺骨嚴寒",
+  "投擲雪球",
+},
+enUS={
+  "Strategy",
+  "Chillhowl",
+  "Raid overview",
+  "Tanks",
+  "Melee DPS",
+  "Ranged DPS",
+  "Healers",
+  "Sources",
+  "One phase · Suggested group: 2 tanks / 2 healers / 6 DPS",
+  "Before the pull",
+  "Start near the edge with a clear escape lane. Keep at least 5 yards between players so a single boulder or spike does not hit several people.",
+  "Run during Frigid Squall",
+  "Blizzard deals damage while the pull drags you inward. Run directly away immediately. Get more than 20 yards from Chillhowl before the pull ends.",
+  "Wait for Furious Smash",
+  "The smash lands as the pull ends and leaves damaging ice. Wait for impact, follow the tank to clear ground and spread again.",
+  "Tank swaps · Rime Slam",
+  "Each hit adds Bitter Cold, increasing future Rime Slam damage by 2% per stack for the entire fight. Swapping does not reset stacks. Balance stacks and call a swap before the next hit becomes lethal.",
+  "Cooldowns and positioning",
+  "Use a defensive before high-stack slams and warn your healers. Tanks must also run beyond 20 yards during the pull. Do not try to soak Furious Smash.",
+  "Move along the edge",
+  "After each smash, move to the next clear spot along the edge. Leave old ice behind you so the raid has room to escape the next pull.",
+  "Spread · Stalagmite Upheaval",
+  "Fan out around the boss instead of stacking behind it. If a spike tracks you, stay clear of teammates and make sure you have enough health to take the hit.",
+  "Disengage · Frigid Squall",
+  "Pick a clear lane before the pull. Leave melee immediately when it starts. Skip the last swing and wait for Furious Smash to land before closing in.",
+  "Bait Snowlder Toss",
+  "Watch the cast if targeted. Once the boulder launches, move at least 5 yards from your old spot without crossing another player.",
+  "Manage Blizzard",
+  "Be beyond 20 yards before the pull ends. If healing falls behind, move outside the roughly 35-yard storm, keeping a healer in range.",
+  "Leave room to move",
+  "Keep at least 5 yards apart. Watch for incoming spikes and old ice. Avoid funnelling the whole group through one gap.",
+  "Tank healing · Rime Slam",
+  "Track Bitter Cold on the active tank. Prepare a large heal to land just after the slam and follow each taunt to the new tank.",
+  "Raid healing · Blizzard",
+  "Top the raid before the pull. Use instant heals while moving beyond 20 yards. Recover the group after the smash.",
+  "Spike targets · Stalagmite Upheaval",
+  "Watch the travelling spikes and prioritise injured targets before impact. Spread the healers so both sides have coverage during the retreat.",
+  "Spread",
+  "Run out",
+  "Reposition",
+  "Stay 5+ yards apart",
+  "Move once the boulder launches. Keep an incoming spike away from allies.",
+  "Get beyond 20 yards",
+  "Follow the arrows against the pull. The smash hits as the pull ends.",
+  "Avoid the ice",
+  "Move Chillhowl onto clear ground, then follow and spread again.",
+  "Positioning",
+  "Boss",
+  "Raid",
+  "Danger",
+  "Ice",
+  "+2% per stack",
+  "Spread 5 yd",
+  "Run past 20 yd",
+  "Raid setup",
+  "2 tanks   2 heals   6 DPS",
+  "Abilities",
+  "Stalagmite Upheaval",
+  "Frigid Squall",
+  "Furious Smash",
+  "Blizzard",
+  "Rime Slam",
+  "Bitter Cold",
+  "Snowlder Toss",
+}
+}
+-- WoW Forever, NPC 259867. Reviewed 2026-12-11.
+-- https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl
+-- https://talentsforever.com/raids/barrow-deeps/chillhowl
+local function guideLanguage()
+  local lang=FLT.Language and FLT.Language() or GetLocale()
+  return chillText[lang] and lang or "enUS"
+end
+
+local chillCalls={
+  [10]={zhCN="靠场边开怪，留出撤退路线。全团分散至少5码，别让雪球和冰刺打到多人。", zhTW="靠場邊開怪，留出撤退路線。全團分散至少5碼，別讓雪球和冰刺打到多人。", enUS="Tank near the edge and leave an escape lane. Spread 5+ yards so spikes and snowballs only hit one player."},
+  [12]={zhCN="极寒风暴一开始就向外跑，吸人结束前离首领超过20码！", zhTW="極寒風暴一開始就向外跑，吸人結束前離首領超過20碼！", enUS="Run out as soon as Frigid Squall starts. Be more than 20 yards away before the pull ends!"},
+  [14]={zhCN="等狂怒猛击落地再回去，绕开残冰，跟着坦克换位后重新分散。", zhTW="等狂怒猛擊落地再回去，繞開殘冰，跟着坦克換位後重新分散。", enUS="Wait for Furious Smash before going back in. Avoid the ice, follow the tank and spread again."},
+  [16]={zhCN="两坦平摊刺骨严寒，换坦不清层。每层霜冻重击增伤2%，扛不住下一击就提前喊换。", zhTW="兩坦平攤刺骨嚴寒，換坦不清層。每層霜凍重擊增傷2%，扛不住下一擊就提前喊換。", enUS="Tanks: balance Bitter Cold stacks. Each adds 2% to Rime Slam and swaps do not clear them. Call for a swap before a lethal hit."},
+  [18]={zhCN="坦克高层提前开减伤，提醒治疗。吸人时也要跑出20码！", zhTW="坦克高層提前開減傷，提醒治療。吸人時也要跑出20碼！", enUS="Tanks: use defensives before high-stack slams and call for heals. Run beyond 20 yards during the pull too!"},
+  [20]={zhCN="每次猛击后沿场边把首领拉到空地，给下一轮留出退路。", zhTW="每次猛擊後沿場邊把首領拉到空地，給下一輪留出退路。", enUS="Tanks: move the boss along the edge after each smash. Leave a clear escape lane for the next pull."},
+  [22]={zhCN="近战在两侧分散至少5码，冰刺追你时远离队友，注意自身血量。", zhTW="近戰在兩側分散至少5碼，冰刺追你時遠離隊友，注意自身血量。", enUS="Melee: spread 5+ yards around the sides. If a spike follows you, stay clear of others and keep your health up."},
+  [24]={zhCN="近战吸人立刻停手，跑出20码，等狂怒猛击落地再回去。", zhTW="近戰吸人立刻停手，跑出20碼，等狂怒猛擊落地再回去。", enUS="Melee: stop attacking when the pull starts. Run beyond 20 yards and wait for Furious Smash before returning."},
+  [26]={zhCN="雪球点名等球飞出再移动，离开原位至少5码，别撞队友。", zhTW="雪球點名等球飛出再移動，離開原位至少5碼，別撞隊友。", enUS="Snowlder Toss: wait for the launch, then move 5+ yards from your spot. Avoid other players."},
+  [28]={zhCN="远程吸人结束前跑出20码。治疗吃紧时可退到约35码外躲暴风雪，别出治疗范围。", zhTW="遠程吸人結束前跑出20碼。治療喫緊時可退到約35碼外躲暴風雪，別出治療範圍。", enUS="Ranged: get beyond 20 yards before the pull ends. If needed, move beyond the roughly 35-yard Blizzard but stay in healing range."},
+  [30]={zhCN="远程分散至少5码，避开冰刺和残冰，撤退别挤在一起。", zhTW="遠程分散至少5碼，避開冰刺和殘冰，撤退別擠在一起。", enUS="Ranged: stay 5+ yards apart. Dodge spikes and old ice. Use separate escape lanes."},
+  [32]={zhCN="治疗盯住坦克的刺骨严寒层数，预读大治疗接霜冻重击，换坦及时转目标。", zhTW="治療盯住坦克的刺骨嚴寒層數，預讀大治療接霜凍重擊，換坦及時轉目標。", enUS="Healers: watch Bitter Cold stacks. Time a big heal just after Rime Slam and switch targets on taunt."},
+  [34]={zhCN="吸人前抬满全团，移动中用瞬发治疗，跑出20码后再补齐血量。", zhTW="吸人前抬滿全團，移動中用瞬發治療，跑出20碼後再補齊血量。", enUS="Healers: top everyone before the pull. Use instants while moving beyond 20 yards and recover the raid after the smash."},
+  [36]={zhCN="冰刺出现先补被追踪的残血队友，治疗分开站，照顾两边。", zhTW="冰刺出現先補被追蹤的殘血隊友，治療分開站，照顧兩邊。", enUS="Healers: top injured spike targets first. Spread out to cover both sides."},
+  [42]={zhCN="分散至少5码，雪球飞出再躲，冰刺靠近别往队友身边跑。", zhTW="分散至少5碼，雪球飛出再躲，冰刺靠近別往隊友身邊跑。", enUS="Spread 5+ yards. Move after the snowball launches and keep spikes away from allies."},
+  [44]={zhCN="现在往外跑！吸人结束前跑出20码，别等重击。", zhTW="現在往外跑！吸人結束前跑出20碼，別等重擊。", enUS="Run out now! Get beyond 20 yards before the pull ends. Do not wait for the smash."},
+  [46]={zhCN="等重击落地，坦克带位，其他人绕开残冰重新分散。", zhTW="等重擊落地，坦克帶位，其他人繞開殘冰重新分散。", enUS="Wait for the smash. Tanks move to clear ground, everyone else avoid ice and spread again."},
+}
+-- Use the existing localized guide controls, with encounter-specific cards and diagrams.
+local function encounterContent(g,lang,d)
+  local t=setmetatable({},{__index=chillText[lang]})
+  local a=g[lang]
+  local en=lang=="enUS"
+  local calls,icons={},{}
+  t[2]=a[1]
+  t[55]=en and "Encounter" or (lang=="zhTW" and "戰鬥資訊" or "战斗信息")
+  t[56]=g.preview and (en and "Preview · unverified" or (lang=="zhTW" and "機制預覽 · 未實測" or "机制预览 · 未实测")) or (d.size..(en and " players" or " 人"))
+  local function card(idx,i)
+    local k=2+(i-1)*3
+    t[idx]=a[k]; t[idx+1]=a[k+1].." "..a[k+2]
+    calls[idx]=a[k+1]; icons[idx]=i
+  end
+  for i=1,3 do
+    local k=2+(i-1)*3
+    t[37+i]=a[k]; t[39+i*2]=a[k]; t[40+i*2]=a[k+1]
+    t[57+i]=a[k]; t[({53,54,52})[i]]=a[k]
+    calls[40+i*2]=a[k+1]
+    card(8+i*2,i)
+  end
+  for r,idx in ipairs({16,22,26,32}) do
+    local priority=g.order[r]
+    t[idx]=t[3+r]; t[idx+1]=a[10+r]; calls[idx]=a[10+r]; icons[idx]=priority
+    card(idx+2,priority)
+    if r~=2 then card(idx+4,priority%3+1) end
+  end
+  return t,calls,icons
+end
+
+local function buildRaidGuide(root,d,boss,tidyScroll,g)
+  local brief=FLT.RaidTankBrief and FLT.RaidTankBrief[g and g.enUS[1] or "Chillhowl"]
+  local side=CreateFrame("Frame",nil,root)
+  side:SetPoint("TOPLEFT"); side:SetPoint("BOTTOMLEFT"); side:SetWidth(225)
+  UI.FramedPanel(side)
+  local page=CreateFrame("Frame",nil,root)
+  page:SetPoint("TOPLEFT",side,"TOPRIGHT",12,0); page:SetPoint("BOTTOMRIGHT")
+  UI.FramedPanel(page)
+  local function label(parent,x,y,font)
+    local f=FLT.NewFS(parent,nil,"OVERLAY",font or "GameFontHighlight")
+    f:SetPoint("TOPLEFT",x,y); f:SetJustifyH("LEFT")
+    return f
+  end
+  local ring=UI.CreateRingFrame(side,50,"gold"); ring:SetPoint("TOPLEFT",15,-16)
+  local name=label(side,76,-20,"GameFontNormalLarge")
+  name:SetWidth(142); name:SetWordWrap(false)
+  local sub=label(side,76,-44,"GameFontHighlightSmall")
+  local title=label(page,20,-19,"GameFontNormalLarge")
+  local toggle=UI.GoldButton(page,"English",106,25,nil,13)
+  toggle:SetPoint("TOPRIGHT",-16,-13)
+  local sf=FLT.SkinBlizz(CreateFrame("ScrollFrame",nil,page,"UIPanelScrollFrameTemplate"))
+  sf:SetPoint("TOPLEFT",20,-59); sf:SetPoint("BOTTOMRIGHT",-32,12); tidyScroll(sf,page)
+  local child=CreateFrame("Frame",nil,sf); child:SetSize(500,1); sf:SetScrollChild(child)
+
+  local back=UI.GoldButton(side,L["Bosses & Loot"],193,27,nil,13)
+  back:SetPoint("BOTTOM",0,14)
+  back:SetScript("OnClick",function() root.leaveGuide() end)
+  local buttons,steps,cards={},{},{}
+  local sections={{10,15},{16,21},{22,25},{26,31},{32,37}}
+  local role,phase=1,1
+  local function fill(parent,r,g,b,a)
+    local bg=parent:CreateTexture(nil,"BACKGROUND")
+    bg:SetAllPoints(); bg:SetColorTexture(r,g,b,a)
+  end
+  local function tile(parent,x,y,size)
+    local ic=parent:CreateTexture(nil,"ARTWORK")
+    ic:SetPoint("TOPLEFT",x,y); ic:SetSize(size,size); ic:SetTexCoord(.07,.93,.07,.93)
+    return ic
+  end
+  local spellIDs=g and g.ids or {1305105,1302882,1304936,1311628,1302623,1302609,1302770}
+  local function spellIcon(ic,i)
+    local id=C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellIDs[i])
+    ic:SetTexture(id or (g and 134400) or "Interface\\Icons\\Spell_Frost_FrostNova")
+  end
+  local setup=label(side,16,-303,"GameFontNormal")
+  local composition=label(side,16,-326,"GameFontHighlightSmall")
+  local tips=label(side,16,-354,"GameFontHighlight")
+  tips:SetSpacing(6); tips:SetWidth(194); tips:SetJustifyH("LEFT")
+  local board=CreateFrame("Frame",nil,child)
+  board:SetPoint("TOPLEFT",0,-37); board:SetHeight(138)
+  fill(board,.032,.072,.099,.98)
+  local heading=label(board,216,-16,"GameFontNormalLarge")
+  local caption=label(board,216,-46)
+  caption:SetSpacing(3); caption:SetWordWrap(true)
+  local legend=label(board,216,-111,"GameFontHighlightSmall")
+  local diagrams={}
+  for k=1,3 do
+    local m=CreateFrame("Frame",nil,board); diagrams[k]=m
+    m:SetPoint("TOPLEFT"); m:SetSize(210,138)
+    local function stroke(x,y,u,v,r,g,b,w)
+      local ln=m:CreateLine(nil,"ARTWORK")
+      ln:SetStartPoint("TOPLEFT",m,x,-y); ln:SetEndPoint("TOPLEFT",m,u,-v)
+      ln:SetThickness(w or 2); ln:SetColorTexture(r,g,b,.94)
+    end
+    local function circle(x,y,r,red,green,blue)
+      for j=1,28 do
+        local a,b=(j-1)*math.pi/14,j*math.pi/14
+        stroke(x+r*math.cos(a),y+r*math.sin(a),x+r*math.cos(b),y+r*math.sin(b),red,green,blue,2)
+      end
+    end
+    local function arrow(x,y,u,v)
+      local dx,dy=u-x,v-y
+      local len=math.sqrt(dx*dx+dy*dy)
+      dx,dy=dx/len,dy/len
+      stroke(x,y,u,v,1,.8,.32)
+      for _,dir in ipairs({-1,1}) do stroke(u,v,u-7*dx+dir*4*dy,v-7*dy-dir*4*dx,1,.8,.32) end
+    end
+    if g then
+      local shape=g.shapes[k]
+      local function mark(x,y,unit)
+        local t=m:CreateTexture(nil,"OVERLAY")
+        local sz=unit=="boss" and 14 or 8
+        t:SetSize(sz,sz); t:SetPoint("CENTER",m,"TOPLEFT",x,-y)
+        if unit=="boss" then t:SetColorTexture(1,.35,.21,1)
+        elseif unit=="target" then t:SetColorTexture(1,.82,.22,1)
+        else t:SetColorTexture(.28,.92,.85,1) end
+      end
+      mark(105,69,"boss")
+      if shape=="front" or shape=="flank" then
+        for _,v in ipairs({-1,1}) do
+          stroke(105,69,105+v*30,12,1,.32,.18)
+          if shape=="flank" then stroke(105,69,105+v*21,125,1,.32,.18) end
+          for j=-2,2 do mark(105+v*56,69+j*21) end
+        end
+        mark(105,34,"target")
+      elseif shape=="dual" or shape=="split" or shape=="adds" then
+        mark(36,69,shape=="dual" and "boss" or "target")
+        for j=1,5 do mark(161,12+j*19) end
+        if shape=="split" then arrow(78,69,47,69)
+        elseif shape=="adds" then arrow(144,31,46,62); arrow(144,112,46,76) end
+      elseif shape=="swap" then
+        mark(61,34,"target"); mark(155,35)
+        arrow(144,37,115,61); arrow(95,61,69,42)
+        for j=1,5 do mark(20+28*j,107) end
+      elseif shape=="kite" or shape=="pool" then
+        for j=1,5 do mark(48,9+19*j) end
+        mark(139,45,"target"); arrow(145,52,174,99)
+        if shape=="pool" then circle(177,106,20,.27,.9,.52) end
+      else
+        if shape=="out" then circle(105,69,35,1,.35,.2) end
+        for j=0,7 do
+          local dx,dy=math.cos(j*math.pi/4),math.sin(j*math.pi/4)
+          mark(105+79*dx,69+54*dy)
+          if shape=="out" and j%2==0 then arrow(105+20*dx,69+20*dy,105+68*dx,69+46*dy) end
+        end
+        if shape=="focus" then circle(105,69,19,1,.8,.25) end
+      end
+    else
+    local bx=k==3 and 155 or 104
+    if k==2 then circle(104,69,43,1,.27,.16)
+    elseif k==3 then
+      circle(59,69,39,.26,.57,.92)
+      spellIcon(tile(m,42,-52,34),4)
+      arrow(94,69,134,69)
+    end
+    local function dot(x,y,size,r,g,b)
+      local t=m:CreateTexture(nil,"OVERLAY"); t:SetSize(size,size)
+      t:SetPoint("CENTER",m,"TOPLEFT",x,-y); t:SetColorTexture(r,g,b,1)
+    end
+    dot(bx,69,14,1,.35,.21)
+    for j=0,9 do
+      local a=(j+.5)*math.pi/5
+      local dx,dy=math.cos(a),math.sin(a)
+      local rx=k==3 and 39 or 81
+      dot(bx+rx*dx,69+53*dy,7,.28,.92,.85)
+      if k==2 and j%2==0 then arrow(bx+19*dx,69+19*dy,bx+(rx-8)*dx,69+47*dy) end
+    end
+      end
+  end
+  -- Draft only. Respect the chat channel already chosen by the player.
+  local function chatButton(parent)
+    local btn=UI.GoldButton(parent,"",68,21,nil,11)
+    btn:SetPoint("TOPRIGHT",-9,-6)
+    btn:SetScript("OnClick",function(self)
+      local text=self.callout
+      if not text then return end
+      if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return end
+      local prefix=""
+      if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then prefix="/i "
+      elseif IsInRaid() then prefix="/raid "
+      elseif IsInGroup() then prefix="/p " end
+      if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix..text) end
+    end)
+    btn:SetScript("OnEnter",function(self)
+      GameTooltip:SetOwner(self,"ANCHOR_TOP")
+      GameTooltip:ClearLines()
+      GameTooltip:AddLine(self.callout,1,.9,.65,true)
+      GameTooltip:AddLine(self.help,.6,.86,1,true); GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    return btn
+  end
+  local boardChat=chatButton(board)
+  local hints={ [10]=1,[12]=2,[14]=3,[16]=6,[18]=5,[20]=3,[22]=1,[24]=2,[26]=7,[28]=4,[30]=1,[32]=5,[34]=4,[36]=1 }
+  for i=1,3 do
+    local c=CreateFrame("Frame",nil,child); cards[i]=c
+    fill(c,.098,.082,.059,.96)
+    c.icon=tile(c,12,-13,35)
+    c.chat=chatButton(c)
+    c.head=label(c,60,-11,"GameFontNormal")
+    c.body=label(c,60,-34)
+    c.body:SetWordWrap(true); c.body:SetSpacing(3)
+  end
+  local source=label(child,0,0,"GameFontHighlightSmall")
+  local abilities={}
+  for i=1,#spellIDs do
+    local btn=CreateFrame("Button",nil,child); abilities[i]=btn
+    btn:SetSize(30,30); spellIcon(tile(btn,0,0,30),i)
+    btn:SetScript("OnEnter",function(self)
+      GameTooltip:SetOwner(self,"ANCHOR_TOP")
+      GameTooltip:SetText(self.skillName,1,.83,.3)
+      GameTooltip:AddLine(self.hint,.93,.91,.85,true); GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave",function() GameTooltip:Hide() end)
+  end
+  local skillTitle=label(child,0,0,"GameFontNormal")
+  local lang=OneForAllDB and OneForAllDB.try404GuideLanguage
+  if not chillText[lang] then lang=guideLanguage() end
+  local function draw()
+    lang=OneForAllDB and OneForAllDB.try404GuideLanguage or lang
+    if not chillText[lang] then lang=guideLanguage() end
+    local t,calls,icons=chillText[lang]
+    if g then t,calls,icons=encounterContent(g,lang,d) end
+
+    name:SetText(t[2]); sub:SetText(g and t[56] or (lang=="enUS" and "10 players" or (lang=="zhTW" and "10 人團隊" or "10 人团队")))
+    local tank=role==2 and brief and brief[lang]
+    local cardTitles
+    if tank then
+      cardTitles=lang=="enUS" and {"Assignments","Handoff","Watch for"} or
+        lang=="zhTW" and {"開怪分工","接手時機","關鍵處理"} or {"开怪分工","接手时机","关键处理"}
+      if g and g.preview then cardTitles=lang=="enUS" and {"Planning","Threat","To verify"} or
+        lang=="zhTW" and {"開怪準備","仇恨觀察","待核實"} or {"开怪准备","仇恨观察","待核实"} end
+    end
+    title:SetWidth(math.max(280,page:GetWidth()-150)); title:SetWordWrap(false)
+    title:SetText(tank and ("|cffffce58"..tank[1].."|r") or t[role+2].."   |cff92cbe1·   "..t[47].."|r")
+    toggle:SetLabel(lang=="enUS" and "中文" or "English")
+    setup:SetText(t[55]); composition:SetText(g and t[2] or t[56])
+    composition:SetWidth(194); composition:SetWordWrap(false)
+    tips:SetText("|cff69e8da"..t[53].."|r\n|cffff956e"..t[54].."|r\n|cffffcd62"..t[52].."|r")
+    for i,b in ipairs(buttons) do b:SetLabel(t[i+2]); b:SetActive(i==role) end
+    local w=sf:GetWidth(); if w<100 then w=500 end
+    child:SetWidth(w); board:SetWidth(w)
+    for i,b in ipairs(steps) do
+      b:SetWidth((w-12)/3); b:SetLabel(i.."  "..t[37+i]); b:SetActive(i==phase)
+      diagrams[i]:SetShown(i==phase)
+    end
+    local function bindChat(btn,idx,custom)
+      if g and g.preview then btn:Hide(); return end
+      btn:SetLabel(lang=="enUS" and "Send" or lang=="zhTW" and "發送" or "发送")
+      btn.callout="["..t[2].."] "..(custom or (calls and calls[idx] or chillCalls[idx][lang]))
+      btn.help=lang=="enUS" and "Click to draft. Press Enter to send." or lang=="zhTW" and "點擊填入聊天框，按 Enter 發送。" or "点击填入聊天框，按回车发送。"
+    end
+    bindChat(boardChat,40+phase*2)
+    heading:SetWidth(w-300); heading:SetWordWrap(false)
+    heading:SetText(t[39+phase*2]); caption:SetWidth(w-232); caption:SetText(t[40+phase*2])
+    legend:SetText("|cffff6550■ "..t[48].."|r    |cff48ebd9■ "..t[49].."|r"..(phase==2 and "    |cffff6540○ "..t[50].."|r" or phase==3 and "    |cff619ef0○ "..t[51].."|r" or ""))
+    if g then
+      local extra=lang=="enUS" and "Target" or (lang=="zhTW" and "重點" or "重点")
+      legend:SetText("|cffff6550■ "..t[48].."|r   |cff48ebd9■ "..t[49].."|r   |cffffcf42■ "..extra.."|r")
+    end
+    local y=184
+    for j,c in ipairs(cards) do
+      local idx=sections[role][1]+(j-1)*2
+      c:SetShown(idx<sections[role][2])
+      if c:IsShown() then
+        c:ClearAllPoints(); c:SetPoint("TOPLEFT",0,-y); c:SetWidth(w)
+        spellIcon(c.icon,tank and brief.icons[j] or (icons or hints)[idx])
+        bindChat(c.chat,idx,tank and tank[2*j])
+        c.head:SetWidth(w-146); c.head:SetWordWrap(false)
+        c.head:SetText("|cffffcf65"..(tank and cardTitles[j] or t[idx]).."|r")
+        c.body:SetWidth(w-76); c.body:SetText(tank and ("|cff91e6d5"..tank[2*j].."|r "..tank[2*j+1]) or t[idx+1])
+        local h=math.max(64,c.body:GetStringHeight()+48)
+        c:SetHeight(h); y=y+h+7
+      end
+    end
+    skillTitle:ClearAllPoints(); skillTitle:SetPoint("TOPLEFT",0,-y-10); skillTitle:SetText(t[57])
+    local detail={23,13,15,29,33,17,27}
+    for i,btn in ipairs(abilities) do
+      btn:ClearAllPoints(); btn:SetPoint("TOPLEFT",120+40*(i-1),-y)
+      btn.skillName=t[57+i]; btn.hint=g and g[lang][4+(i-1)*3] or t[detail[i]]
+    end
+    source:ClearAllPoints(); source:SetPoint("TOPLEFT",0,-y-44)
+    source:SetText("|cffb6aa92"..t[8].."   ·   Method (Celz)   /   Talents Forever   ·   2026-12-11|r")
+    if g then
+      local src=d.key=="onyxia" and "Method" or "Talents Forever"
+      local status=g.preview and t[56] or t[8]
+      source:SetText("|cffd9b777"..status.."   ·   "..src.."   ·   2026-12-11|r")
+    end
+    child:SetHeight(y+72); sf:SetVerticalScroll(0)
+  end
+  for i=1,3 do
+    local b=UI.GoldButton(child,"",145,27,nil,13)
+    steps[i]=b
+    if i==1 then b:SetPoint("TOPLEFT") else b:SetPoint("LEFT",steps[i-1],"RIGHT",6,0) end
+    b:SetScript("OnClick",function() phase=i; draw() end)
+  end
+  for i=1,#sections do
+    local b=UI.GoldButton(side,"",193,32,nil,14)
+    buttons[i]=b; b:SetPoint("TOPLEFT",16,-86-(i-1)*40)
+    b:SetScript("OnClick",function() role=i; draw() end)
+  end
+  toggle:SetScript("OnClick",function()
+    if lang=="enUS" then lang=guideLanguage()=="zhCN" and "zhCN" or "zhTW"
+    else lang="enUS" end
+    if OneForAllDB then OneForAllDB.try404GuideLanguage=lang end
+    draw()
+  end)
+  sf:HookScript("OnSizeChanged",draw)
+  root.refreshGuide=function() setBossPortrait(ring.portrait,d,boss); draw() end
+  root.refreshGuide()
+end
+
 -- own pictures (thumbnail, "_bg", "_hdr") for a dungeon without an entry in Data/DungeonLoadscreens.lua - none since
 -- 6.2.10-beta17 (all dungeons and raids use the loading screens or our ls_*.tga there); kept for a new dungeon
 local DUNGEON_ART = {
@@ -568,7 +1107,7 @@ local function createDungeonPanel(parent)
       sz:SetTextColor(raidColor(d.size))
       crestF:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(string.format(L["Raid for %s players"],tostring(d.size or "?")),raidColor(d.size))
-        if d.raidStatus then GameTooltip:AddLine(d.raidStatus,1,1,1,true) end
+        if d.raidStatus then GameTooltip:AddLine(L[d.raidStatus],1,1,1,true) end
         GameTooltip:Show()
       end)
       crestF:SetScript("OnLeave",function() GameTooltip:Hide() end)
@@ -1467,6 +2006,36 @@ local function createDungeonPanel(parent)
       local coin=b:CreateTexture(nil,"OVERLAY"); coin:SetSize(16,16); coin:SetPoint("RIGHT",-12,0); coin:SetTexCoord(0.08,0.92,0.08,0.92)
       coin:SetTexture(realIcon); coin:Hide()
       rows[i]={button=b,bg=bg,text=t,icon=icon,boss=boss,orn=orn,lv=lv,real=coin}
+      if d.key=="barrow" or d.key=="hyjal" or d.key=="onyxia" then
+        local guideKey=d.key..":"..bossName
+        local g=FLT.RaidTactics and FLT.RaidTactics[guideKey]
+        local available=g or (d.key=="barrow" and (boss.npcID==259867 or bossName=="Chillhowl"))
+        local lang=guideLanguage()
+        local txt=available and chillText[lang][1] or (lang=="enUS" and "Pending" or lang=="zhTW" and "待補充" or "待补充")
+        if g and g.preview then txt=lang=="enUS" and "Preview" or (lang=="zhTW" and "機制預覽" or "机制预览") end
+        local gb=UI.GoldButton(b,txt,79,24,nil,12)
+        gb:SetPoint("RIGHT",-6,0)
+        coin:ClearAllPoints(); coin:SetPoint("RIGHT",gb,"LEFT",-4,0)
+        t:SetWidth(LAYOUT.QUEST_ROW_WIDTH-188); t:SetWordWrap(false)
+        b:SetScript("OnEnter",function(self)
+          if t:IsTruncated() then
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText(NM(bossName)); GameTooltip:Show()
+          end
+        end)
+        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        if available then
+          gb:SetScript("OnClick",function()
+            bossSelection[d.key]=i
+            local v=showView("guide:"..guideKey)
+            if not v then
+              v=newView("guide:"..guideKey)
+              currentView=view -- keep lazy boss rows attached to their original view
+              v.leaveGuide=function() mode="bosses"; detail._render() end
+              buildRaidGuide(v,d,boss,tidyScroll,g)
+            else v.refreshGuide() end
+          end)
+        else gb:Disable(); gb:SetAlpha(.55) end
+      end
     end
     local function realMarks()
       local RL=FLT.Reals
@@ -2700,7 +3269,7 @@ local function createDungeonPanel(parent)
     local sep="  |cff8a7a5a|||r  "
     if d.raid then
       local rr,rg,rb=raidColor(d.size)
-      dmeta:SetText("|cff"..hex(lr,lg,lb)..string.format(L["LV %s"],tostring(d.level)).."|r"..sep.."|cff"..hex(rr,rg,rb)..string.format(L["%s players"],tostring(d.size or "?")).."|r"..sep.."|cffd9d4c7"..zoneText.."|r"..(d.raidStatus and (sep.."|cff66f080"..d.raidStatus.."|r") or ""))
+      dmeta:SetText("|cff"..hex(lr,lg,lb)..string.format(L["LV %s"],tostring(d.level)).."|r"..sep.."|cff"..hex(rr,rg,rb)..string.format(L["%s players"],tostring(d.size or "?")).."|r"..sep.."|cffd9d4c7"..zoneText.."|r"..(d.raidStatus and (sep.."|cff66f080"..L[d.raidStatus].."|r") or ""))
     else
       dmeta:SetText("|cff"..hex(lr,lg,lb)..string.format(L["LV %s"],tostring(d.level)).."|r"..sep.."|cffd9d4c7"..zoneText.."|r"..sep.."|cff"..hex(sr,sg,sb)..L[sideName].."|r"..(d.betaNew and (sep.."|cff66f080"..L["New in Forever"].."|r") or ""))
     end

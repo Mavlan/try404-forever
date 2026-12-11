@@ -18,24 +18,16 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.12 (user 19.11.): Guild Games with special thanks to Gaelda, Ritter Roulade and Deaders, and "Smaller changes"
 -- (Skill-Up changes, low level quests, walking routes) - shown automatically once.
 -- 6.2.13 (user 21.11.): BiS List, Cheap Upgrades with the Cheap Upgrade Scan, the new stat weights - shown automatically once.
-local NEWS_ID = "6.14.0.1"
+local NEWS_ID = "6.14.0.2"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
-  { icon = "Interface\\Icons\\INV_Jewelry_TrinketPVP_01", title = N"Trinket manager", tab = "qol", qol = "trinkets", button = N"Open trinket settings",
-    lines = {
-      N"Show both trinkets and their cooldowns. Left-click to use, right-click to swap out of combat.",
-      N"Shift-drag to move the bar. Adjust its size or save a pair under Quality of Life > Tools > Trinket manager.",
-    } },
-  { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", title = N"Raids", tab = "dungeons", button = N"Open Dungeons",
-    lines = { N"New raid portraits and loot. Use tier tokens to preview matching T1 sets in the Armory." } },
-  { icon = "Interface\\Icons\\INV_Chest_Chain_04", title = N"Gear sets: quick add", tab = "armory", gearsets = true, button = N"Open Gear Sets",
-    lines = { N"Shift + right-click an upgrade in your bags to add it to the gear set you wear." } },
-  { icon = "Interface\\Icons\\INV_Misc_Book_09", title = N"Quest preparation",
-    lines = { N"Quest routes now show objectives and progress on the way to the dungeon entrance." } },
+  { icon="Interface\\Icons\\INV_Misc_Head_Dragon_Black", title=N"Raid boss strategies", tab="dungeons", raidKey="barrow", button=N"Open Barrow Deeps", lines={N"Open Bosses & Loot and click Strategy beside a boss in Barrow Deeps, Hyjal Summit or Onyxia's Lair."} },
+  { icon="Interface\\Icons\\INV_Misc_Map_01", title=N"19 guides and 3 previews", lines={N"Switch positioning diagrams and read tips for tanks, melee, ranged and healers. Tank notes explain assignments and swaps.",N"The last three Barrow Deeps encounters are previews. Their tactics are unverified and chat drafts are disabled."} },
+  { icon="Interface\\Icons\\INV_Misc_Book_09", title=N"Bilingual raid callouts", lines={N"Switch languages inside the guide. Click Send to draft a short callout in that language, then press Enter to send."} },
 }
 
 local frame
@@ -113,6 +105,11 @@ local function create()
         b:SetScript("OnClick", function()
           f:Hide(); if shotFrame then shotFrame:Hide() end
           if FLT.OpenPanel then FLT:OpenPanel(entry.tab) end
+          if entry.raidKey and UI.OpenDungeon then
+            for _,raid in ipairs(FLT.DUNGEONS or {}) do
+              if raid.key==entry.raidKey then UI.OpenDungeon(raid,nil,"bosses"); break end
+            end
+          end
           if entry.gearsets and UI.ArmoryGearSets then UI.ArmoryGearSets() end
           if entry.qol and UI.QoLSelect then UI.QoLSelect(entry.qol, entry.qolTarget) end
           if entry.sub and FLT.ShowProfessionSub then FLT.ShowProfessionSub(entry.sub) end
