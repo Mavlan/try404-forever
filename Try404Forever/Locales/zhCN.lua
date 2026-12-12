@@ -2,6 +2,13 @@
 local _, FLT = ...
 FLT.LOCALES = FLT.LOCALES or {}
 FLT.LOCALES.zhCN = function() return {
+  ["The small field beside a slot shows where its item is: worn, in your bags or in your bank (red rim)."] = "栏位旁的小图标显示装备位置，分为已装备、背包和银行（红框）。",
+  ["You are wearing it."] = "已装备。",
+  ["It is in your bags."] = "在背包中。",
+  ["It is in your bank."] = "在银行中。",
+  ["Take it out before you put the set on."] = "请先从银行取出，再换上这套装备。",
+  ["Not in your gear, bags or bank."] = "身上、背包和银行中都找不到这件装备。",
+  ["The bank counts as it was on your last visit."] = "银行数据以上次打开银行时的记录为准。",
   ["Raid boss strategies"] = "团本首领打法攻略",
   ["Open Barrow Deeps"] = "打开深邃兽穴",
   ["Open Bosses & Loot and click Strategy beside a boss in Barrow Deeps, Hyjal Summit or Onyxia's Lair."] = "进入深邃兽穴、海加尔峰或奥妮克希亚的巢穴，在「首领与战利品」中点击首领旁的「打法攻略」。",

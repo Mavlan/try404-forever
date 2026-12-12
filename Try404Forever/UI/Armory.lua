@@ -112,13 +112,11 @@ end
 -- "equipped", "bags", "bank" or nil
 local function ownedWhere(id)
   if not id then return nil end
-  if IsEquippedItem then local ok, eq = pcall(IsEquippedItem, id); if ok and eq then return "equipped" end end
+  -- (6.15.0-beta5: the Forever client has no global IsEquippedItem / GetItemCount - worn items counted as not owned)
+  if FLT.IsWorn and FLT.IsWorn(id) then return "equipped" end
   if FLT.bagItems and FLT.bagItems[id] then return "bags" end
   if FLT.bankItems and FLT.bankItems[id] then return "bank" end
-  if GetItemCount then
-    local ok, n = pcall(GetItemCount, id, true)
-    if ok and (n or 0) > 0 then return "bags" end
-  end
+  if FLT.ItemCount and FLT.ItemCount(id, true) > 0 then return "bags" end
   return nil
 end
 local function setProgress(set)

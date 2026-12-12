@@ -109,10 +109,20 @@ end
 -- Kept per GUID (6.9.0-beta5, Discord silverwf 04.12. "all my alts has wrong names ... from already deleted characters"): characters
 -- that share a first name share OneForAllCharDB (the game names the per-character file by the first name), so one name for the file
 -- gave every "Licher" the surname of whoever learned his last. The old field fullName is no longer read.
+-- 6.15.0-beta1 (user 11.12.2026: "Manche haben sich schon beschwert dass nur der Vorname dran steht ... immer vor und Nachname
+-- dauerhaft zu ermitteln. Auch ohne Gilde"): on WoW Forever UnitName / UnitFullName give the SURNAME as their second value (there
+-- are no realms there), so every character knows its full name itself - asked here, stored for the alts' lists
 function FLT.FullName(set)
   local c = OneForAllCharDB
   if type(c) ~= "table" then return nil end
   local g = (UnitGUID and UnitGUID("player")) or "?"
+  if set == nil and UnitName then
+    local first, sur = UnitName("player")
+    if type(first) == "string" and first ~= "" and type(sur) == "string" and sur ~= "" then
+      local own = first .. " " .. sur
+      if not (type(c.fullNames) == "table" and c.fullNames[g] == own) then set = own end
+    end
+  end
   if set ~= nil then
     if type(c.fullNames) ~= "table" then c.fullNames = {} end
     c.fullNames[g] = set or nil; c.fullName = nil
@@ -149,13 +159,35 @@ function FLT.CharSave(tbl, d, legacy)
   if old and old ~= key then tbl[old] = nil end
 end
 -- the name to show; with the class when another of my characters (or this one) has the same name
+-- 6.15.0-beta2 (user 11.12.2026: "da wird nur vorname angezeigt, bitte alle stellen durchschauen"): the name shown for a character -
+-- first and surname when known (its own entry, else its info bar entry - every list keeps the same GUID key), else the first name
+local function plainFull(f)
+  if type(f) ~= "string" then return nil end
+  f = f:gsub("%-.*$", "")
+  return f:find(" ", 1, true) and f or nil
+end
+function FLT.ShowName(key, d)
+  local full = plainFull(type(d) == "table" and d.full)
+  if not full and key ~= nil and type(OneForAllDB) == "table" and type(OneForAllDB.infoGold) == "table" then
+    local g = OneForAllDB.infoGold[key]
+    full = plainFull(type(g) == "table" and g.full)
+  end
+  if full then return full end
+  return (FLT.CharOf(key, d))
+end
+-- this character's name to show: first and surname (from the game, FLT.FullName)
+function FLT.MyName()
+  return plainFull(FLT.FullName and FLT.FullName()) or (UnitName and (UnitName("player"))) or ""
+end
 function FLT.CharLabel(tbl, key, d)
   local name, _, cls = FLT.CharOf(key, d)
+  -- 6.15.0-beta1: first and surname whenever the character's full name is known (before: only when two shared a first name)
+  local full = FLT.ShowName(key, d)
+  if full and full ~= name and full:find(" ", 1, true) then return full end
   local dup = name == (UnitName and UnitName("player"))
   if not dup then
     for k, o in pairs(tbl) do if k ~= key and FLT.CharOf(k, o) == name then dup = true; break end end
   end
-  if dup and type(d) == "table" and d.full and d.full ~= name then return d.full end -- "Smörgi Banklshofer"
   local cn = dup and cls and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]
   return cn and (name .. " (" .. cn .. ")") or name
 end
@@ -206,6 +238,24 @@ function FLT:ScanBags()
       if id then self.bagItems[id] = true end
     end
   end
+end
+
+-- 6.15.0-beta5: is an item worn / how many does the player have. The Forever client has no global IsEquippedItem / GetItemCount
+-- (only C_Item's), so ask the gear slots themselves and C_Item first
+function FLT.IsWorn(id)
+  id = tonumber(id); if not id then return false end
+  if GetInventoryItemID then
+    for s = 0, 19 do local ok, w = pcall(GetInventoryItemID, "player", s); if ok and w == id then return true end end
+  end
+  local f = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem
+  if f then local ok, on = pcall(f, id); if ok and on then return true end end
+  return false
+end
+function FLT.ItemCount(id, bank)
+  local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if not (f and id) then return 0 end
+  local ok, n = pcall(f, id, bank and true or false)
+  return ok and tonumber(n) or 0
 end
 
 function FLT:ScanBank()

@@ -94,7 +94,13 @@ local function parse(text)
 end
 LR._parse = parse -- tests
 
-local function me() return plain(UnitName and (UnitName("player"))) or "?" end
+-- our own name: first and surname (6.15.0-beta3, user 11.12.2026 "mein name doppelt": our own choice came in as "Smoergi" ("You"),
+-- the game's roll line as "Smoergi Tempzwo" - two rows for one player)
+local function me()
+  local n = FLT.MyName and plain(FLT.MyName())
+  if type(n) == "string" and n ~= "" then return n end
+  return plain(UnitName and (UnitName("player"))) or "?"
+end
 local function realName(name)
   if name == true or name == YOU or name == "You" then return me() end
   return (type(name) == "string" and name:gsub("%-.*$", "")) or "?"

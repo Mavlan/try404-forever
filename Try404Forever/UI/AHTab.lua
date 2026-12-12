@@ -283,7 +283,7 @@ paintNav = function()
     local tc = type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[d.class]
     if tc then b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
     local cc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[d.class]
-    local name = (type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?"
+    local name = FLT.ShowName(c.key, d) or "?"
     b.text:SetText(string.format("|cff%02x%02x%02x%s|r  |cffb0b0b0%d|r", (cc and cc.r or 1) * 255, (cc and cc.g or 1) * 255, (cc and cc.b or 1) * 255, name, d.lv or 1))
     b.sel:SetShown((W.key == c.key) or (W.key == nil and c.mine))
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4, y); b:Show(); y = y - 28
@@ -333,7 +333,7 @@ local function build()
       local opts = { { key = 0, label = L["Click: show in the list again"], header = true } }
       for _, c in ipairs(W.Candidates and W.Candidates(true) or {}) do
         local d = c.d
-        local name = (type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?"
+        local name = FLT.ShowName(c.key, d) or "?"
         opts[#opts + 1] = { key = c.key, label = name .. "  " .. (d.lv or 1) .. "  |cff808080" .. (c.mode == "perm" and L["for good"] or L["until login"]) .. "|r" }
       end
       UI.OpenDropDown(self, opts, nil, function(k) if k ~= 0 and W.Unhide then W.Unhide(k) end; paintNav(); AT.Refresh() end, 220)

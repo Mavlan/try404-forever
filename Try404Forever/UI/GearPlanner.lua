@@ -10,6 +10,12 @@ local Who = FLT.Who or {}
 local function realFn(name) return Who[name] or function(...) local fn = _G[name]; if fn then return fn(...) end end end
 local UnitClass, UnitLevel, UnitFactionGroup, UnitRace, UnitName = realFn("UnitClass"), realFn("UnitLevel"), realFn("UnitFactionGroup"),
   realFn("UnitRace"), realFn("UnitName")
+-- the name in the head: first and surname of the character planned for (6.15.0-beta2)
+local function plannedName()
+  local d = Who.Data and Who.Data()
+  if d then return FLT.ShowName(Who.key, d) or d.name or "" end
+  return FLT.MyName()
+end
 local GetInventoryItemLink, GetInventoryItemID = realFn("GetInventoryItemLink"), realFn("GetInventoryItemID")
 local GetInventoryItemTexture, GetInventoryItemQuality = realFn("GetInventoryItemTexture"), realFn("GetInventoryItemQuality")
 local function planAlt() return Who.Active and Who.Active() or false end
@@ -1293,7 +1299,7 @@ function UI.CreateGearPlanner(parent)
     specBtn.text:SetText(spec and ((GVx.DisplayName and GVx.DisplayName() or L[spec]) .. (GVx.FromPawn and GVx.FromPawn() and "  |cff8fd16a(Pawn)|r" or "")
       .. (baseSet and ("  |cff6fb2ff" .. baseSet .. "|r") or "")) or ""); specBtn:SetShown(spec ~= nil)
     pawnCb:SetShown(GVx and GVx.HasPawn and GVx.HasPawn() or false); pawnCb:SetChecked(GVx and GVx.UsePawn and GVx.UsePawn() or false)
-    nameFS:SetText(UnitName and UnitName("player") or "")
+    nameFS:SetText(plannedName()) -- first and surname (6.15.0-beta2)
     specBtn:SetWidth((specBtn.text:GetStringWidth() or 60) + 18)
     -- centre the face and the three rows together
     head:SetWidth(FACE + 8 + math.max(nameFS:GetStringWidth() or 80, who:GetStringWidth() or 100, specBtn:GetWidth()))
@@ -1366,7 +1372,7 @@ function UI.CreateGearPlanner(parent)
   FLT.SetTex(charBtn.chev, UI.ASSET_ROOT .. "chevron"); charBtn.chev:SetTexCoord(0, 0.5, 0, 1); charBtn.chev:Hide()
   charBtn:SetScript("OnClick", function() if canSwitch then strip:SetShown(not strip:IsShown()); GameTooltip:Hide() end end)
   charBtn:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(UnitName and UnitName("player") or "", 1, 0.82, 0)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(plannedName(), 1, 0.82, 0)
     if canSwitch then GameTooltip:AddLine(L["Click: plan for another of your characters."], 1, 1, 1, true) end
     GameTooltip:Show()
   end)
@@ -1390,7 +1396,7 @@ function UI.CreateGearPlanner(parent)
       local d = self.d or {}
       local cc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[d.class]
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:AddLine(type(d.full) == "string" and d.full:gsub("%-.*$", "") or d.name or "?", cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
+      GameTooltip:AddLine(FLT.ShowName(self.key, d) or "?", cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
       GameTooltip:AddLine(string.format(L["Level %d"], d.lv or 1) .. "  " .. ((type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[d.class]) or d.class or ""), 1, 1, 1)
       GameTooltip:AddLine(self.mine and L["The character you are playing."] or L["Click: plan for this character - gear, upgrades, Cheap Upgrades and wishlist."], 0.8, 0.8, 0.8, true)
       GameTooltip:Show()

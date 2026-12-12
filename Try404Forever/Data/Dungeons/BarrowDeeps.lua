@@ -82,6 +82,9 @@ FLT.DUNGEON_REGISTRY["Barrow Deeps"] = {
                 {278930, "Stillwater Striders", "Feet, Leather", 4},
                 {278931, "Breastplate of the Drowned Moon", "Chest, Mail", 4},
                 {278933, "Riptide Pendant", "Neck", 4},
+                {279495, "Leggings of Overwhelming Power", "Legs, Cloth", 4},
+                {278667, "Sorrow's Reflection", "Ranged, Wand", 4},
+                {278927, "Purified Loop", "Finger", 4},
             },
         },
         {
@@ -98,6 +101,8 @@ FLT.DUNGEON_REGISTRY["Barrow Deeps"] = {
                 {278658, "Crystalline Rampart", "Off Hand, Shield", 4},
                 {278662, "Garb of Endless Gleam", "Chest, Cloth", 4},
                 {278919, "Pulsewalker Boots", "Feet, Mail", 4},
+                {279494, "Vambraces of Echoing Stone", "Wrist, Mail", 4},
+                {278663, "Cabochon-Stitched Leggings", "Legs, Leather", 4},
             },
         },
         {

@@ -97,7 +97,7 @@ end
 -- who of my characters knows a recipe (OneForAllDB.altRecipes, kept by QoL.lua; this character live)
 local function knownBy(prof, spell)
   local x = bySpell and bySpell[spell]
-  if x and CL.ICanCraft(prof, x.r) then return UnitName("player") end
+  if x and CL.ICanCraft(prof, x.r) then return FLT.MyName() end
   local all = type(OneForAllDB) == "table" and OneForAllDB.altRecipes or {}
   for key, data in pairs(all) do
     if not FLT.IsMyChar(key) and type(data) == "table" and type(data[prof]) == "table" and data[prof][spell]

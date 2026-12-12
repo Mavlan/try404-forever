@@ -884,7 +884,7 @@ local nameLine -- (below)
 local function who()
   local d = Who.Data and Who.Data()
   local n = GV.DisplayName() or "OneForAll"
-  if d then n = ((type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?") .. " - " .. n end
+  if d then n = (FLT.ShowName(Who.key, d) or "?") .. " - " .. n end -- first and surname (6.15.0-beta2)
   return nameLine(n)
 end
 -- "OFA <gold star> Wishlist" in item tooltips (user 03.11.), the star tinted like the wishlist star
@@ -1050,10 +1050,14 @@ local function setDB(create)
 end
 local EMPTY = {}
 local fixHands -- (below, at GV.PutItem)
+local syncLinks, linksSynced -- (below)
 function GV.Sets()
   if Who.Data and Who.Data() then return EMPTY end
   local t = setDB()
-  if t then fixHands(t) end
+  if t then
+    fixHands(t)
+    if not linksSynced then linksSynced = true; linksSynced = syncLinks(t) end
+  end
   return t or EMPTY
 end
 -- something about the sets changed: the pairs, every Value that compares with a set, the arrows; listeners (the Gear Sets page)
@@ -1088,6 +1092,37 @@ local function itemSig(link)
   return id and (id .. ":" .. ((suf and suf ~= "0") and suf or "")) or nil
 end
 GV.ItemSig = itemSig
+-- 6.15.0-beta6 (Discord jiichan 11.12.2026: the worn bracers "of the Gorilla" valued other than the same bracers in the set - the set's copy
+-- had no enchant / no random suffix): a set's item the player WEARS takes the worn item's string (its enchant, its suffix). Once after
+-- login and after each gear change, on the next look at the sets -> false while the gear cannot be read yet
+syncLinks = function(list)
+  local get = _G.GetInventoryItemLink
+  if not get then return true end
+  local worn, any = {}, false
+  for s = 1, 19 do
+    local w = itemString(FLT.Str(get("player", s)))
+    local id = w and w:match("item:(%d+)")
+    if id then any = true; worn[id] = worn[id] or {}; worn[id][#worn[id] + 1] = w end
+  end
+  if not any then return false end
+  local changed
+  for _, set in ipairs(list) do
+    local it = type(set) == "table" and type(set.items) == "table" and set.items
+    for slot, str in pairs(it or EMPTY) do
+      local id = type(str) == "string" and str:match("item:(%d+)")
+      local ws = id and worn[id]
+      if ws then
+        local sig, pick = itemSig(str), nil
+        for _, w in ipairs(ws) do if itemSig(w) == sig then pick = w end end
+        -- the set's copy without a random suffix: the worn one (the item exists only with one)
+        if not pick and sig and sig:sub(-1) == ":" and #ws == 1 then pick = ws[1] end
+        if pick and pick ~= str then it[slot] = pick; changed = true end
+      end
+    end
+  end
+  if changed then setsChanged() end
+  return true
+end
 local function wornLink(slot) return _G.GetInventoryItemLink and FLT.Str(_G.GetInventoryItemLink("player", slot)) or nil end
 local function uniqueName(name, but)
   name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
@@ -1648,7 +1683,7 @@ for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINT
 ev:SetScript("OnEvent", function(_, event)
   if event == "BAG_UPDATE_DELAYED" or event:find("BANK") then bagDirty = true; return end -- only marks the list (bestPair) old
   if event == "PLAYER_EQUIPMENT_CHANGED" then
-    resetWorn(); setWorn = nil; bagDirty = true
+    resetWorn(); setWorn = nil; bagDirty = true; linksSynced = nil
   else
     W = nil; GV.gen = (GV.gen or 0) + 1
   end
@@ -1658,4 +1693,4 @@ function GV.Retarget()
   GV._reset(); wipe(alt)
   if FLT.GearMarks and FLT.GearMarks.Refresh then FLT.SafeCall("GearMarks", FLT.GearMarks.Refresh) end
 end
-GV._reset = function() W = nil; setWorn = nil; pairList = nil; baseGear = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); wipe(rangedHits); bagDirty = true; handsFixed = nil end -- tests
+GV._reset = function() W = nil; setWorn = nil; pairList = nil; baseGear = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); wipe(rangedHits); bagDirty = true; handsFixed = nil; linksSynced = nil end -- tests

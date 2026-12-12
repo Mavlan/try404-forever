@@ -2256,7 +2256,6 @@ local function createDungeonPanel(parent)
             -- opens Armory > Raid Sets > Forever T1 for its classes (yours first)
             local tb=UI.GoldButton(row,"",26,24,"Interface\\Icons\\INV_Chest_Plate03",10); tb:SetPoint("RIGHT",-10,0)
             if tb.icon then tb.icon:ClearAllPoints(); tb.icon:SetSize(18,18); tb.icon:SetPoint("CENTER",0,0); tb.icon:SetTexCoord(0.08,0.92,0.08,0.92) end
-            local nmk=UI.NewMark and UI.NewMark(row,string.format(L["New in OneForAll %s."],"6.14.0")); if nmk then nmk:SetPoint("RIGHT",tb,"LEFT",-2,0) end
             tb:SetScript("OnEnter",function(self)
               GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(L["Show the tier sets"],1,0.82,0.20)
               GameTooltip:AddLine(L["Armory > Raid Sets > Forever T1 for the classes of this token."],1,1,1,true); GameTooltip:Show()

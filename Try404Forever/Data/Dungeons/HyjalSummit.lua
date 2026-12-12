@@ -8,6 +8,15 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
     description = "Hyjal Summit is a level 60 raid for 20 players with 13 bosses. An ancient guardian opens the raid, then several routes lead through ruins above and below ground toward the final encounters. The current loot list is based on recorded drops.",
     icon = "Interface\\Icons\\INV_Misc_Herb_Mountainsilversage",
     quests = {},
+    -- trash drops (wowtbc.gg raid loot tables, 10.12.2026)
+    trashLoot = {
+        {279514, "Springtide Sash", "Waist, Leather", 4},
+        {279515, "Howling Peak Helm", "Head, Mail", 4},
+        {279516, "Overgrowth Leggings", "Legs, Mail", 4},
+        {279517, "Frost Giant Belt", "Waist, Plate", 4},
+        {279518, "Nordrassil's Ward", "Finger", 4},
+        {279513, "Dream's Divide", "Main Hand, Dagger", 4},
+    },
     bosses = {
         {
             name = "Bandalar",
@@ -60,6 +69,8 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {278511, "Kaldorei Resistance Leggings", "Legs, Mail", 4},
                 {279484, "Shawl of the Seventh Vision", "Head, Cloth", 4},
                 {279486, "Dynastic Breastplate", "Chest, Plate", 4},
+                {278497, "Cord of Ancient Burden", "Waist, Leather", 4},
+                {278216, "Bulwark of Lost Seasons", "Off Hand, Shield", 4},
             },
         },
         {
@@ -69,7 +80,6 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
             -- (user 10.12.2026); a portrait learned in game would still replace it
             fallbackIcon = "Interface\\Icons\\Spell_Holy_BorrowedTime",
             loot = {
-                {278520, "Moonscribe Trousers", "Legs, Cloth"},
                 {278264, "Vaelorian's Clutches", "Hands, Leather", 4},
                 {278266, "Legionstriders", "Feet, Mail", 4},
                 {278267, "Legguards of the Last Stand", "Legs, Plate", 4},
@@ -86,6 +96,9 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {278263, "Spritewing Mantle", "Shoulder, Cloth", 4},
                 {278268, "Girdle of Living Granite", "Waist, Plate", 4},
                 {279489, "Starcaller Cord", "Waist, Mail", 4},
+                {278498, "Astraea's Promise", "Finger", 4},
+                {278520, "Moonscribe Trousers", "Legs, Cloth", 4},
+                {278539, "Astral Veil", "Back", 4},
             },
         },
         {
@@ -109,6 +122,9 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {278296, "Aerieguard Breastplate", "Chest, Plate", 4},
                 {278297, "Thundercrest Pauldrons", "Shoulder, Plate", 4},
                 {278546, "Shockseed Amulet", "Neck", 4},
+                {278298, "Skywarden Pendant", "Neck", 4},
+                {278537, "Great-Horn Gauntlets", "Hands, Plate", 4},
+                {278547, "Nighthunt Signet", "Finger", 4},
             },
         },
         {
@@ -160,6 +176,8 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {279491, "Stagspeaker Sash", "Waist, Cloth", 4},
                 {280206, "Abysswalker Greathammer", "Two-Hand, Mace", 4},
                 {278441, "Dreamless Sky Epaulets", "Shoulder, Cloth", 4},
+                {278545, "Dawnbloom Bracers", "Wrist, Plate", 4},
+                {279492, "Boots of Gentle Rain", "Feet, Mail", 4},
             },
         },
         {
@@ -176,6 +194,8 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {279030, "Corrupted Pauldrons of the Harbinger", "Miscellaneous", 4},
                 {278229, "Soulrip Staff", "Two-Hand, Staff", 4},
                 {278453, "Whisperchain Amulet", "Neck", 4},
+                {278505, "Shackles of Lost Sisters", "Wrist, Cloth", 4},
+                {278445, "Vambraces of Bound Spirit", "Wrist, Plate", 4},
             },
         },
         {
@@ -184,8 +204,6 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
             npcID = 253861, -- Wowhead Forever (tooltip API), from the user's list 10.12.2026
             displayID = 138023, displayCheck = true, -- user's list 10.12.2026, model checked in the client (CreatureDisplayInfo)
             loot = {
-                {278541, "Vest of Unshackled Beasts", "Chest, Cloth"},
-                {278313, "Cowl of Winter's Grace", "Head, Leather"},
                 {278312, "Frozen Shoulderpads", "Shoulder, Cloth", 4},
                 {278480, "Foreststalker Treads", "Feet, Leather", 4},
                 {278314, "Chain of the Dark Elder", "Chest, Mail", 4},
@@ -196,6 +214,10 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {278319, "Leggings of the White Summit", "Legs, Leather", 4},
                 {278320, "Waistband of Ala'ro", "Waist, Mail", 4},
                 {278542, "Dreamsap Wristguards", "Wrist, Leather", 4},
+                {278501, "Blackthorne Boots", "Feet, Cloth", 4},
+                {278222, "Beastbreaker", "One-Hand, Mace", 4},
+                {278313, "Cowl of Winter's Grace", "Head, Leather", 4},
+                {278541, "Vest of Unshackled Beasts", "Chest, Cloth", 4},
             },
         },
         {
@@ -220,6 +242,7 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {278310, "Gauntlets of Lunar Resolve", "Hands, Plate", 4},
                 {278311, "Ring of Last Light", "Finger", 4},
                 {278524, "Moon Guard Warhelm", "Head, Mail", 4},
+                {278538, "Oath of Elune", "Neck", 4},
             },
         },
         {
@@ -236,6 +259,9 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
                 {278389, "Wildweave Pants", "Legs, Cloth", 4},
                 {278390, "Godhunter Grips", "Hands, Leather", 4},
                 {278412, "Cloak of the Unerring", "Back", 4},
+                {278502, "Stillwind's Bindings", "Wrist, Leather", 4},
+                {278410, "Spaulders of the King's Hunt", "Shoulder, Mail", 4},
+                {278411, "Legplates of Predatory Instinct", "Legs, Plate", 4},
             },
         },
         {
@@ -244,9 +270,12 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
             npcID = 250082, -- Wowhead Forever (tooltip API), from the user's list 10.12.2026
             displayID = 136168, displayCheck = true, -- user's list 10.12.2026, model checked in the client (CreatureDisplayInfo)
             loot = {
-                {278456, "Rootbinder's Boots", "Feet, Leather"},
-                {278443, "Leggings of Ancient Council", "Legs, Mail"},
                 {278455, "Footwraps of Serenity", "Feet, Cloth", 4},
+                {278506, "Ring of Root and Star", "Finger", 4},
+                {278443, "Leggings of Ancient Council", "Legs, Mail", 4},
+                {278456, "Rootbinder's Boots", "Feet, Leather", 4},
+                {279488, "Nightsaber Leggings", "Legs, Leather", 4},
+                {279490, "Vanguard Greathelm", "Head, Plate", 4},
             },
         },
         {
@@ -255,11 +284,12 @@ FLT.DUNGEON_REGISTRY["Hyjal Summit"] = {
             npcID = 250079, -- Wowhead Forever (tooltip API), from the user's list 10.12.2026
             displayID = 136172, displayCheck = true, -- user's list 10.12.2026, model checked in the client (CreatureDisplayInfo)
             loot = {
-                {278477, "Sorlandris, Branch of a Thousand Shapes", "Two-Hand, Staff"},
                 {279024, "Corrupted Chestguard of the Warden", "Miscellaneous", 4},
                 {279025, "Corrupted Chestguard of the Sentinel", "Miscellaneous", 4},
                 {279026, "Corrupted Chestguard of the Harbinger", "Miscellaneous", 4},
                 {280213, "Darkened Apotheosis Signet", "Finger", 4},
+                {278488, "Thaloruun, Crown of the Wild King", "Head, Leather", 4},
+                {278477, "Sorlandris, Branch of a Thousand Shapes", "Two-Hand, Staff", 4},
             },
         },
         {

@@ -2,6 +2,13 @@
 local _, FLT = ...
 FLT.LOCALES = FLT.LOCALES or {}
 FLT.LOCALES.zhTW = function() return {
+  ["The small field beside a slot shows where its item is: worn, in your bags or in your bank (red rim)."] = "欄位旁的小圖示顯示裝備位置，分為已裝備、背包和銀行（紅框）。",
+  ["You are wearing it."] = "已裝備。",
+  ["It is in your bags."] = "在背包中。",
+  ["It is in your bank."] = "在銀行中。",
+  ["Take it out before you put the set on."] = "請先從銀行取出，再換上這套裝備。",
+  ["Not in your gear, bags or bank."] = "身上、背包和銀行中都找不到這件裝備。",
+  ["The bank counts as it was on your last visit."] = "銀行資料以上次開啟銀行時的紀錄為準。",
   ["Raid boss strategies"] = "團本首領打法攻略",
   ["Open Barrow Deeps"] = "開啟深邃獸穴",
   ["Open Bosses & Loot and click Strategy beside a boss in Barrow Deeps, Hyjal Summit or Onyxia's Lair."] = "進入深邃獸穴、海加爾峰或奧妮克希亞的巢穴，在「首領與戰利品」中點擊首領旁的「打法攻略」。",

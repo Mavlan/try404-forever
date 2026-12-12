@@ -430,9 +430,14 @@ local function check()
     -- a wing known only now (a room's name came later): the run moves to it while nothing is dead. A guess (no room name)
     -- never moves it (6.2.15-beta3)
     local c = current()
-    if sure and RT.active and RT.active ~= d and c and c.key == RT.active.key and not next(c.kills) and not c.manual and RT.active.instanceID == d.instanceID then
-      c.key = d.key; RT.active = d; buildNames(d)
-      if RT.Show then RT.Show() end
+    if RT.active and RT.active ~= d and c and c.key == RT.active.key and RT.active.instanceID == d.instanceID then
+      if sure and not next(c.kills) and not c.manual then
+        c.key = d.key; RT.active = d; buildNames(d)
+        if RT.Show then RT.Show() end
+      end
+      -- 6.15.0-beta6 (Discord winkz494 12.12.2026 / hamburgaler. 05.12.: on the bridge to Drakkisath UBRS turned into LBRS and the run
+      -- was gone): in the same copy a room's name never ends a run with dead bosses - it went to enter(), which closed it and started
+      -- a new LBRS run. Another wing then only by a boss of it killed (kill / bossOfWing) or by hand (the title)
       return
     end
     if RT.active ~= d then enter(d) elseif ended and RT.Show then RT.Show() end
@@ -801,7 +806,7 @@ local function bossTip(self)
           end
         end
         if not got and c.items and c.items[id] then
-          GameTooltip:AddDoubleLine(dropText(id), UnitName and UnitName("player") or "", 1, 1, 1, 1, 1, 1)
+          GameTooltip:AddDoubleLine(dropText(id), FLT.MyName(), 1, 1, 1, 1, 1, 1)
         end
       end
     end
