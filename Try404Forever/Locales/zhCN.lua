@@ -2,6 +2,13 @@
 local _, FLT = ...
 FLT.LOCALES = FLT.LOCALES or {}
 FLT.LOCALES.zhCN = function() return {
+  ["Show what the boss does in the fight instead of its loot."] = "查看首领在战斗中使用的技能。",
+  ["Show the boss's loot."] = "查看首领掉落。",
+  ["The abilities of this boss are not known yet."] = "暂无该首领的技能资料。",
+  ["The best items per slot from wowtbc.gg's WoW Forever BiS lists, checked daily: \"Pre Raid\" before raids, \"T1\" with the first raid tier. BiS = their pick for the slot, the others are good alternatives."] = "wowtbc.gg 永恒服各部位毕业装备，每日核对。团本前和第一阶段分别列出首选与备选装备。",
+  ["Protection - Balanced"] = "防护 · 均衡",
+  ["Protection - Survival"] = "防护 · 生存",
+  ["Protection - Threat"] = "防护 · 仇恨",
   ["The small field beside a slot shows where its item is: worn, in your bags or in your bank (red rim)."] = "栏位旁的小图标显示装备位置，分为已装备、背包和银行（红框）。",
   ["You are wearing it."] = "已装备。",
   ["It is in your bags."] = "在背包中。",

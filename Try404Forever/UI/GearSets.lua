@@ -374,10 +374,6 @@ function UI.CreateGearSetView(body)
   for i = 1, 8 do slotButton(DOLL[i], 12, -52 - (i - 1) * 46, "TOPLEFT", "left") end
   for i = 9, 16 do slotButton(DOLL[i], -12, -52 - (i - 9) * 46, "TOPRIGHT", "right") end
   for i = 17, 19 do slotButton(DOLL[i], (i - 18) * 46, 14, "BOTTOM", "bottom") end
-  do -- New in 6.15.0: the place of each item (the field beside the slots)
-    local m = UI.NewMark and UI.NewMark(doll, string.format(L["New in OneForAll %s."], "6.15.0") .. " " .. L["The small field beside a slot shows where its item is: worn, in your bags or in your bank (red rim)."])
-    if m then m:SetPoint("BOTTOMLEFT", slotButtons[1], "TOPRIGHT", -2, -6); m:SetFrameLevel((slotButtons[1]:GetFrameLevel() or 1) + 7) end
-  end
   -- where each item of the set is now (also redrawn when gear, bags or the bank change)
   local function paintLoc()
     for _, b in ipairs(slotButtons) do

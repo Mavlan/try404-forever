@@ -387,7 +387,26 @@ function UI.CreateDungeonMap(parent)
     zoom, ox, oy = 1, 0, 0
     for _, x in ipairs(tex) do x:Hide() end
     nTex, items = 0, {}
-    if m.parchment then
+    local data = FLT.DUNGEON_MAP_DATA and FLT.DUNGEON_MAP_DATA[m.map] or {}
+    if data.own and data.terrain then
+      hint:SetText(label("游戏小地图 · 首领位置仅供参考 · 点击查看战利品", "遊戲小地圖 · 首領位置僅供參考 · 點擊查看戰利品", "In-game minimap · approximate boss positions · click for loot"))
+      if data.mask then
+        mask = mask or (canvas.CreateMaskTexture and canvas:CreateMaskTexture())
+        if mask then
+          mask:SetTexture(UI.ASSET_ROOT .. "Maps\\" .. m.map .. "_mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+          local r = data.mask
+          items[#items + 1] = { mask, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, r[3] - r[1], r[4] - r[2] }
+        end
+      end
+      local shade = (#(data.tiles or {}) > 0 and not data.ground) and 0.6 or 1
+      if data.mask and mask then
+        for cell, fid in pairs(data.terrain or {}) do
+          local row, col = math.floor(cell / 64), cell % 64
+          local x = nextTexture(fid, "BACKGROUND", 0); x:SetVertexColor(shade, shade, shade, 1); useMask(x)
+          items[#items + 1] = { x, (col + 0.5) * TILE, (row + 0.5) * TILE, TILE, TILE }
+        end
+      end
+    elseif m.parchment then
       for index = 0, 11 do
         local left, top = (index % 4) * 256, math.floor(index / 4) * 256
         local width, height = math.min(256, 1002 - left), math.min(256, 668 - top)

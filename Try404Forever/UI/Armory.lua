@@ -311,6 +311,9 @@ local function setFontSize(fs, size)
 end
 
 local function itemTooltip(owner, id, name, slot, q)
+  -- (6.16.0-beta2, Discord itsjustlukey 12.12.2026: next to the item name the tooltip covered the row's Chain button, source link and
+  -- star - it hangs at the mouse now, like the boss loot)
+  if type(owner) == "table" then rawset(owner, "_ofaTipFollow", true) end
   if H.tryShowItemTooltip and H.tryShowItemTooltip(owner, { id = id, name = name, slot = slot, quality = q }) then return end
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. id) then GameTooltip:AddLine(name or (L["Item"] .. " " .. id)) end

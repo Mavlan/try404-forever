@@ -7,7 +7,7 @@
 ## Notes-zhTW: 魔獸世界：永恆的地城、裝備與專業技能手冊。
 ## Author: Smoergi (OneForAll), Try404 Forever contributors
 ## X-License: GPL-3.0-or-later
-## Version: 6.15.0.1
+## Version: 6.16.0.1
 ## IconTexture: Interface\AddOns\Try404Forever\Assets\try404_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -85,6 +85,7 @@ Data\RaidAttunements.lua
 Data\AttunementGraph.lua
 Data\DungeonDropChance.lua
 Data\BossInfo.lua
+Data\BossAbilities.lua
 Data\HunterPets.lua
 Data\HunterPetSpells.lua
 Data\HunterPetTames.lua
@@ -101,6 +102,7 @@ Data\ProfessionTools.lua
 Data\Armory.lua
 Data\DungeonSet2Forever.lua
 Data\DungeonMaps.lua
+Data\DungeonMapsRaids.lua
 Data\DungeonNavigation.lua
 Data\DungeonMapExtras.lua
 Data\AlcazMap.lua
@@ -133,6 +135,7 @@ Characters.lua
 Data\LegacyDungeonCriteria.lua
 LegacyDungeon.lua
 Core.lua
+MapWatch.lua
 Reals.lua
 QoL.lua
 TentWhisperCN.lua

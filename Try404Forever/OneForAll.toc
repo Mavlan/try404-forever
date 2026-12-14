@@ -3,7 +3,7 @@
 ## Notes: All-in-one WoW Forever companion: dungeons, quests, loot, item sets and reputation rewards, Library Books, professions, talent planning, hunter pets and quality of life helpers.
 ## Author: Smoergi
 ## X-License: GPL-3.0-or-later
-## Version: 6.15.0
+## Version: 6.16.0
 ## IconTexture: Interface\AddOns\Try404Forever\Assets\minimap_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -81,6 +81,7 @@ Data\RaidAttunements.lua
 Data\AttunementGraph.lua
 Data\DungeonDropChance.lua
 Data\BossInfo.lua
+Data\BossAbilities.lua
 Data\HunterPets.lua
 Data\HunterPetSpells.lua
 Data\HunterPetTames.lua
@@ -96,6 +97,7 @@ Data\FavorCrates.lua
 Data\ProfessionTools.lua
 Data\Armory.lua
 Data\DungeonMaps.lua
+Data\DungeonMapsRaids.lua
 Data\DungeonMapExtras.lua
 Data\DungeonMapNPCs.lua
 Data\DungeonRoutes.lua
@@ -121,6 +123,7 @@ Data\Disenchant.lua
 Data\Enchants.lua
 DungeonData.lua
 Core.lua
+MapWatch.lua
 Characters.lua
 Reals.lua
 QoL.lua

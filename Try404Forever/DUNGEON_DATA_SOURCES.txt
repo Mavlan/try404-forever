@@ -28,6 +28,13 @@ General sources
   areas (tools/dungeon-gen/wings.py); Blackrock Spire room names from the Forever client (WMOAreaTable).
   Hall of Thanes boss levels (16, 2026-10-22): wowforeverguides.com and wow4ever.quest ("level 16"),
   foreverchanges.pro had none yet.
+- Abilities of the raid bosses (Hyjal Summit, The Barrow Deeps, Onyxia's Lair; 2026-12-13): the spell IDs of ForeverDungeons
+  0.23.0 by rakfunk_ (MIT, see THIRD_PARTY_LICENSES.txt), every one checked in the Forever client or Wowhead Forever; name, icon
+  and tooltip come from the game.
+- Maps of Hyjal Summit and The Barrow Deeps (2026-12-13): the game's own minimap squares of these raids (Forever client,
+  read with tools/dungeon-maps/raid_terrain.py); the game has no map picture for them. Boss positions (approximate, from public
+  raid logs): Forever Dungeon Routes 1.7.0 by Checkov23 (GPL-3.0); the three bosses behind the gate of Vor'danaar Prison stand side by
+  side until their places are known, The Wild King (at the World Tree) is not on the map.
 - Boss and entrance positions on the maps of Hall of Thanes, Ruins of Lordaeron, Excavation Site and City of
   Dalaran: the boss pins of the foreverchanges.pro dungeon maps, converted to our map layout (approximate).
 - Classic drop chances: foreverchanges.pro (Wowhead Classic data). Drop chances measured in WoW Forever: Wowhead Forever

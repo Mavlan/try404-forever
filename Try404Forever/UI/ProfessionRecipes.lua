@@ -1053,7 +1053,7 @@ function UI.CreateRecipeBrowser(parent)
       if r.i then
         if H and H.tryShowItemTooltip then H.tryShowItemTooltip(self, {r.i, r.n}) end
       else
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
         if GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(r.s) else GameTooltip:AddLine(r.n) end
         GameTooltip:Show()
       end

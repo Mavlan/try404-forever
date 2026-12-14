@@ -147,7 +147,7 @@ QoL.JUNK_KEY_OPTIONS = { { key = "alt-right", label = N"Alt + right-click" }, { 
 -- auction prices (6.4.0-beta1, user 27.11.: "ein Schalter in QOL Auto/TSM/Auctionator"), see SkillUp.lua SU.AHPriceSrc
 -- the BiS list the item tooltips show (6.7.0-beta27, user 01.12.: "ein drop down, wo momentan nur die pre-raid liste drin ist. spaeter kommt
 -- ja noch mehr"); a key of Data/BisLists.lua's lists
-QoL.BIS_TIP_LISTS = { { key = "preraid", label = N"Pre Raid" } }
+QoL.BIS_TIP_LISTS = { { key = "preraid", label = N"Pre Raid" }, { key = "t1", label = "T1" } } -- T1 since 6.16.0 (user 14.12.2026)
 QoL.AH_SOURCE_OPTIONS = { { key = "auto", label = N"Auto (the fresher price)" }, { key = "tsm", label = "TSM" },
   { key = "auctionator", label = "Auctionator" } }
 QoL.GV_MODE_OPTIONS = { { key = "overall", label = N"Whole gear" }, { key = "item", label = N"Item against item" },
@@ -2104,22 +2104,29 @@ end
 -- ---------------------------------------------------------------------------
 -- "Brighter colors" (5.6.8, user 22.10.): the client's health bar art is dark, desaturated and tinted it makes
 -- the class colors dull; a plain bar instead, the original art is put back when it is switched off
+-- 6.16.0-beta1 (Discord oftiel 11.12.2026, Gamepad UI: 91x SetPreferredGamepadInteractTarget() blocked in one session, on every
+-- target change): what we remember about the game's bars lives in OUR tables (weak keys), never as fields on Blizzard's frames -
+-- a field written onto them taints them
+-- (on FLT, not a new local: QoL.lua is at Lua's limit of 200 locals)
+FLT._barMem = { tex = setmetatable({}, { __mode = "k" }),    -- [texture] = { atlas, file }
+                 on = setmetatable({}, { __mode = "k" }),     -- [bar] = true
+                 color = setmetatable({}, { __mode = "k" }) } -- [bar] = { r, g, b }
 local function plainBar(tex, on)
   if on then
-    if not tex.ofaOrigTex then tex.ofaOrigTex = { tex.GetAtlas and tex:GetAtlas(), tex:GetTexture() } end
+    if not FLT._barMem.tex[tex] then FLT._barMem.tex[tex] = { tex.GetAtlas and tex:GetAtlas(), tex:GetTexture() } end
     tex:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
-  elseif tex.ofaOrigTex then
-    local o = tex.ofaOrigTex; tex.ofaOrigTex = nil
+  elseif FLT._barMem.tex[tex] then
+    local o = FLT._barMem.tex[tex]; FLT._barMem.tex[tex] = nil
     if o[1] and tex.SetAtlas then tex:SetAtlas(o[1]) elseif o[2] then tex:SetTexture(o[2]) end
   end
 end
 local function restoreBar(bar)
-  if not bar.ofaColored then return end
-  bar.ofaColored = nil
+  if not FLT._barMem.on[bar] then return end
+  FLT._barMem.on[bar] = nil
   local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
   if tex and tex.SetDesaturated then tex:SetDesaturated(false) end
   if tex then plainBar(tex, false) end
-  local o = bar.ofaOrigColor
+  local o = FLT._barMem.color[bar]
   if o then bar:SetStatusBarColor(o[1], o[2], o[3]) end
 end
 local function colorBar(bar, unit)
@@ -2137,11 +2144,11 @@ local function colorBar(bar, unit)
   if FLT.IsSecret(cls) then restoreBar(bar); return end
   local c = cls and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS or {})[cls]
   if not c then restoreBar(bar); return end
-  if not bar.ofaColored and bar.GetStatusBarColor then
+  if not FLT._barMem.on[bar] and bar.GetStatusBarColor then
     local r, g, b = bar:GetStatusBarColor()
-    bar.ofaOrigColor = { r or 1, g or 1, b or 1 }
+    FLT._barMem.color[bar] = { r or 1, g or 1, b or 1 }
   end
-  bar.ofaColored = true
+  FLT._barMem.on[bar] = true
   local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
   if tex then plainBar(tex, QoL.Get("classBright") and true or false) end
   if tex and tex.SetDesaturated then tex:SetDesaturated(true) end

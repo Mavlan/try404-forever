@@ -805,7 +805,7 @@ add({ key = "spec", label = N"Spec for the Value", icon = "Interface\\Icons\\INV
     if not (GV and GV.Specs and UI.OpenDropDown) then return end
     local specs, pick, auto = GV.Specs()
     local opts = { { key = 0, label = L["Active spec"] .. (auto and specs[auto] and ("  |cffb0b0b0(" .. L[specs[auto].name] .. ")|r") or "") } }
-    for i, sp in ipairs(specs) do opts[#opts + 1] = { key = i, label = L[sp.name] } end
+    GV.AddSpecOptions(opts, specs)
     local profiles, cur = GV.Profiles() -- the own weight profiles by name (6.5.0-beta17)
     for i, pr in ipairs(profiles) do opts[#opts + 1] = { key = "p" .. i, label = pr.name } end
     for _, sc in ipairs(GV.PawnScales and GV.PawnScales() or {}) do opts[#opts + 1] = { key = sc.key, label = "Pawn: " .. sc.name } end

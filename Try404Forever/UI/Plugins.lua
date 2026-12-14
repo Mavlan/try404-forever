@@ -245,7 +245,7 @@ function API.GetBisSpecs(class)
   table.sort(out)
   return out
 end
--- { slot = { item IDs, best first } } of a class and spec (list: "preraid", the only one for now); nil when there is none
+-- { slot = { item IDs, best first } } of a class and spec (list: "preraid" = the default, or "t1" since 6.16.0); nil when there is none
 function API.GetBisList(class, spec, list)
   local l = listOf(class, spec, list)
   if not l then return nil end

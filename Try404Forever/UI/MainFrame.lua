@@ -601,17 +601,21 @@ local function buildUI()
   frame = CreateFrame("Frame", "OneForAllFrame", UIParent, "BasicFrameTemplateWithInset")
   UI.mainWindow = frame -- backgrounds inside it follow the window opacity (UI.MarkBG)
   frame:SetSize(BASE_W, BASE_H)
-  frame:SetMovable(true); frame:EnableMouse(true); frame:RegisterForDrag("LeftButton")
-  -- Stay above other addons' frames (waypoint arrows, raid frames ...);
-  -- drop back while the world map is open so map buttons stay usable.
-  frame:SetFrameStrata("DIALOG"); frame:SetToplevel(true)
-  if WorldMapFrame and WorldMapFrame.HookScript then
-    WorldMapFrame:HookScript("OnShow", function() frame:SetFrameStrata("MEDIUM") end)
-    WorldMapFrame:HookScript("OnHide", function() frame:SetFrameStrata("DIALOG") end)
-  end
+  frame:SetMovable(true); frame:EnableMouse(true)
+  -- 6.16.0-beta16 (user 13.12.2026: "bei blizzard fenstern ist immer das aktive im vordergrund. bei uns ist das addon fenster immer im
+  -- vordergrund"): the strata of the game's windows (character, bags, spellbook ...), so the one clicked last comes to the front - ours
+  -- with SetToplevel like theirs, and to the front when it opens. (Before: DIALOG, above everything; the world map still covers it.)
+  frame:SetFrameStrata("MEDIUM"); frame:SetToplevel(true)
+  frame:HookScript("OnShow", function(self) self:Raise() end)
   frame:SetClampedToScreen(true)
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePosition() end)
+  -- moved from the first pixel like the game's windows (6.16.0-beta17, user 13.12.2026: "die maus laeuft dann erst ca 5mm ... und dann
+  -- kommt erst das fenster mit" - a drag starts only after the game's drag threshold)
+  frame:SetScript("OnMouseDown", function(self, button) if button == "LeftButton" then self:StartMoving(); self._ofaMoving = true end end)
+  frame:SetScript("OnMouseUp", function(self)
+    if not self._ofaMoving then return end
+    self._ofaMoving = nil; self:StopMovingOrSizing(); savePosition()
+  end)
+  frame:HookScript("OnHide", function(self) if self._ofaMoving then self._ofaMoving = nil; self:StopMovingOrSizing(); savePosition() end end)
 
   local db = windowDB()
   frame:SetScale(clampScale(db.scale or 1))
@@ -814,10 +818,20 @@ function UI.PrepareWindow(key, done)
 end
 function UI.ActiveTab() return activeTab end
 
+-- the dungeon the window was opened on by itself since the last loading screen (6.16.0-beta11, user 13.12.2026: "das soll nur einmal
+-- passieren am anfang, also beim ersten oeffnen des addon innerhalb eines dungeon. dann nicht mehr, dann wie gehabt die letzte seite")
+local autoOpened
+do
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_ENTERING_WORLD") -- (entering or leaving an instance: the next open inside one jumps to it again)
+  ev:SetScript("OnEvent", function() autoOpened = nil end)
+  UI._autoOpenReset = ev:GetScript("OnEvent") -- (tests)
+end
 function FLT:ToggleUI(prepared)
   if frame and frame:IsShown() then frame:Hide(); return end
-  -- Inside a dungeon: open straight on that dungeon's bosses & loot.
+  -- Inside a dungeon: open straight on that dungeon's bosses & loot - the first time only, later the last page stays
   local d = FLT.DungeonToOpen and FLT.DungeonToOpen()
+  if d and autoOpened == d.key then d = nil end
   if not prepared and UI.PrepareWindow then -- built step by step the first time (see UI.PrepareWindow)
     local key = d and UI.IsTabVisible("dungeons") and "dungeons" or nil
     if not frame or (key and not panels[key]) then
@@ -829,6 +843,7 @@ function FLT:ToggleUI(prepared)
   if d and UI.IsTabVisible("dungeons") and ensurePanel("dungeons") and UI.OpenDungeon then
     setPanelTab("dungeons")
     UI.OpenDungeon(d)
+    autoOpened = d.key
   end
   frame:Show()
 end

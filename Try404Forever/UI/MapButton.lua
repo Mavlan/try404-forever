@@ -284,11 +284,11 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()
   if WorldMapFrame and WorldMapFrame.HookScript then
-    WorldMapFrame:HookScript("OnShow", refresh)
-    WorldMapFrame:HookScript("OnShow", function() hookLabel(); zoneLevel() end)
+    FLT.OnMapShown(refresh) -- (MapWatch.lua: no hook on the map with the Gamepad UI)
+    FLT.OnMapShown(function() hookLabel(); zoneLevel() end)
     if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", zoneLevel) end
     hookLabel()
-    WorldMapFrame:HookScript("OnHide", function() if menu then menu:Hide() end end)
+    FLT.OnMapHidden(function() if menu then menu:Hide() end end)
   end
   if Q() and Q().On then
     Q().On("mapButton", refresh)

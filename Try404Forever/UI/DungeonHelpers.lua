@@ -413,7 +413,8 @@ local function anchorItemTooltip(owner)
   tipAnchor.xr = textRight * os + 16
   tipAnchor.xl = left * os - 8
   tipAnchor.top = top * os
-  tipAnchor.follow = rawget(owner, "_ofaTipFollow") == true or nil
+  -- (6.16.0-beta8, user 13.12.2026 "an allen stellen bei so aehnlichen tabellen": every item list row now; _ofaTipFixed keeps one beside its row)
+  tipAnchor.follow = rawget(owner, "_ofaTipFixed") ~= true or nil
   GameTooltip:ClearAllPoints()
   local cx, cy
   if tipAnchor.follow then cx, cy = GetCursorPosition() end
@@ -635,6 +636,12 @@ H.normalizeDungeonItem = normalizeDungeonItem
 H.colorDungeonItemText = colorDungeonItemText
 H.tryShowItemTooltip = tryShowItemTooltip
 H.anchorItemTooltip = anchorItemTooltip
+-- 6.16.0-beta8 (user 13.12.2026: "tooltip wie beim loot an die maus anheften. oben rechts. ebenso bitte an allen stellen bei so aehnlichen
+-- tabellen"): the tooltip of a list row hangs above right of the mouse and moves with it - call it instead of GameTooltip:SetOwner
+function UI.TipAtMouse(owner)
+  if type(owner) == "table" then rawset(owner, "_ofaTipFollow", true) end
+  anchorItemTooltip(owner)
+end
 H.finishItemTooltip = finishItemTooltip
 H.handleDungeonItemClick = handleDungeonItemClick
 H.dungeonItemIcon = dungeonItemIcon

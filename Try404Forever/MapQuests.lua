@@ -757,8 +757,8 @@ end
 function MQ.Apply()
   if not hooked and WorldMapFrame then
     hooked = true
-    WorldMapFrame:HookScript("OnShow", onShow)
-    WorldMapFrame:HookScript("OnHide", onHide)
+    FLT.OnMapShown(onShow) -- (MapWatch.lua: no hook on the map with the Gamepad UI)
+    FLT.OnMapHidden(onHide)
     if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", MQ.Refresh) end
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", MQ.Refresh) end
   end

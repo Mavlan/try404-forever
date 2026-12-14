@@ -165,7 +165,7 @@ Nothing personal is available here (no known recipes, characters, gold or wishli
 - Class tokens as `UnitClass` returns them second ("WARRIOR", "DRUID" ...); spec names as `GetBisSpecs` gives them.
 - Slots: head, neck, shoulder, back, chest, wrist, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, weapon,
   offhand, ranged.
-- An optional last argument names the list; "preraid" is the default and the only one for now.
+- An optional last argument names the list: "preraid" (the default) or "t1" (the first raid tier, since OneForAll 6.16.0).
 
     api.GetProfessions()                  -- { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", ... }
     api.GetRecipes("Alchemy")             -- every recipe of the profession; nil for an unknown profession

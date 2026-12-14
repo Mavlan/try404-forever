@@ -5,8 +5,7 @@ FLT.Str = FLT.Str or function(v) if type(v) ~= "string" or (issecretvalue and is
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
 
 -- Gear Planner "Value" (5.6.3): sum of the item's stats x the stat weights of the active spec (the talent tree
--- with the most points; user 16.10.: standard specs only, no choice yet). Weights: Data/GearWeights.lua (SimGear
--- Forever + our overrides, 6.2.6): level 60 = the raid profile, below 60 = the spec's leveling curve at the player's level,
+-- with the most points; user 16.10.: standard specs only, no choice yet). Weights: Data/GearWeights.lua (Geared Forever 1.5 + optional Try404 presets): level 60 = the raid profile, below 60 = the spec's leveling curve at the player's level,
 -- no talents = the class's general leveling curve. Ratings are turned into % first (GEAR_RATING).
 -- Compared with what is worn: rings / trinkets with the weaker one, two-handers with main + off hand; the % is of
 -- the whole gear's Value (6.2.5).
@@ -84,6 +83,44 @@ end
 -- the weights for a pick (nil = active spec, 1-3 = a spec, "custom" = the own weights in use, a table = own weights) - no caches
 -- touched (6.5.0-beta19: also for the other specs in the tooltip)
 local pawnWeights, pawnName, pawnScaleFor -- (below: a Pawn scale's weights, shown name, the scale of a spec - read live from Pawn)
+-- Try404 level-60 presets. Multipliers tune the built-in raid weights, not Pawn scales.
+local paladinModes = {
+  protSurvival = { label = "Protection - Survival", defense = 1.45, offense = 0.30 },
+  protThreat = { label = "Protection - Threat", defense = 0.65, offense = 1.40 },
+}
+local function isMaxPaladin()
+  return select(2, UnitClass("player")) == "PALADIN" and (UnitLevel("player") or 0) >= 60
+end
+
+function GV.AddSpecOptions(opts, specs, comparison)
+  local paladin = isMaxPaladin()
+  for i, sp in ipairs(specs) do
+    local prot = paladin and sp.name == "Protection"
+    local label = prot and not GV.UsePawn() and L["Protection - Balanced"] or L[sp.name]
+    opts[#opts + 1] = { key = comparison and ("s" .. i) or i, label = label }
+    if prot then
+      for _, key in ipairs({ "protSurvival", "protThreat" }) do
+        opts[#opts + 1] = { key = key, label = L[paladinModes[key].label] }
+      end
+    end
+  end
+  if paladin then
+    opts[#opts + 1] = { key = "shockadin", label = L["Shockadin"] }
+  end
+end
+
+-- Try404 experimental 21/0/30 PvP preset. Anchor shared stats to spell power,
+-- retaining two-hand damage for Command and stamina for battlegrounds.
+local function shockadinWeights()
+  return {
+    sp = 1, holy = 1, heal = 0.30, int = 0.65, mp5 = 0.30,
+    crit = 14, hit = 10, haste = 3, exp = 1.5,
+    str = 0.70, ap = 0.35, agi = 0.50, dpsmelee = 4, dpsoh = 0,
+    sta = 1, armor = 0.015, hp = 1 / 15,
+  }, "Shockadin"
+end
+
+local pawnProfiles = setmetatable({}, { __mode = "k" })
 local function weightsFor(pick)
   if type(pick) == "string" and pick:sub(1, 5) == "pawn:" then
     local w = pawnWeights(pick:sub(6))
@@ -110,6 +147,19 @@ local function weightsFor(pick)
     w.dpsmelee, w.dpsoh = w.dpsmelee or 0, w.dpsoh or 0
     return w, "Custom"
   end
+  if pick == "shockadin" and isMaxPaladin() then return shockadinWeights() end
+  local mode = paladinModes[pick]
+  if mode and isMaxPaladin() then
+    local weights = {}
+    for stat, value in pairs(data.specs[2].raid) do weights[stat] = value end
+    for _, stat in ipairs({ "sta", "armor", "def", "block", "bv", "parry", "dodge", "agi" }) do
+      weights[stat] = weights[stat] * mode.defense
+    end
+    for _, stat in ipairs({ "hit", "exp", "crit", "haste", "sp", "holy", "ap", "str", "dpsmelee", "int" }) do
+      weights[stat] = weights[stat] * mode.offense
+    end
+    return weights, "Protection"
+  end
   if pick and data.specs[pick] then tree = pick end
   local spec = tree and data.specs[tree]
   -- "Use Pawn" (6.5.0-beta24, user 29.11.: "Use Pawn as Active Spec ... den active spec ... nicht von uns nimmt sondern das von pawn"):
@@ -117,7 +167,7 @@ local function weightsFor(pick)
   if spec and type(CDB()) == "table" and CDB().gearUsePawn then
     local sc = pawnScaleFor(spec.name)
     local pw = sc and pawnWeights(sc)
-    if pw then return pw, spec.name, sc end
+    if pw then pawnProfiles[pw] = true; return pw, spec.name, sc end
   end
   local level = UnitLevel("player") or 1
   local w
@@ -201,6 +251,11 @@ end
 -- what the spec drop-downs show: the profile's name for own weights
 function GV.DisplayName()
   local sp = GV.SpecName()
+  if sp == "Protection" and isMaxPaladin() then
+    local mode = type(CDB()) == "table" and paladinModes[CDB().gearSpec]
+    if mode then return L[mode.label] end
+    if not GV.UsePawn() then return L["Protection - Balanced"] end
+  end
   if sp == "Custom" then return GV.ProfileName() end
   if sp == "Pawn" then local g = CDB().gearSpec; return GV.NoClass(pawnName(g:sub(6))) end
   return sp and L[sp] or nil
@@ -585,6 +640,97 @@ end
 
 -- the item's own stats only: the enchant is taken out of the link (user 23.10.), its random bonus stays
 local function bare(link) return type(link) == "string" and (link:gsub("(item:%d+):%d*", "%1:0", 1)) or nil end
+
+-- Level 60 vs. a level 63 raid boss. Only built-in Protection profiles use
+-- these marginal values. The residual shares are Try404 tuning choices.
+local caps = { items = {} }
+function caps.enabled()
+  return specName == "Protection" and isMaxPaladin() and not baseGear
+    and not (Who.Active and Who.Active()) and not pawnProfiles[W]
+end
+function caps.number(v)
+  if issecretvalue and issecretvalue(v) then return nil end
+  if type(v) == "number" then return v end
+end
+function caps.read(fn, arg)
+  if not fn then return end
+  local ok, a, b
+  if arg then ok, a, b = pcall(fn, arg) else ok, a, b = pcall(fn) end
+  if ok then return caps.number(a), caps.number(b) end
+end
+function caps.hit(index, modifier)
+  local rating = caps.read(GetCombatRating, index)
+  local bonus = caps.read(modifier)
+  local percent = rating and rating / 10 or caps.read(GetCombatRatingBonus, index)
+  if percent and bonus then return percent + bonus end
+end
+function caps.current()
+  if caps.snapshot then return caps.snapshot end
+  local base, bonus = caps.read(UnitDefense, "player")
+  local expertise = caps.read(GetExpertisePercent)
+  if not expertise then
+    local points = caps.read(GetExpertise)
+    if points then
+      expertise = points / 4
+    else
+      local rating = caps.read(GetCombatRating, CR_EXPERTISE or 24)
+      if rating then expertise = rating / 10 end
+    end
+  end
+  caps.snapshot = {
+    def = base and bonus and base + bonus,
+    melee = caps.hit(CR_HIT_MELEE or 6, GetHitModifier),
+    spell = caps.hit(CR_HIT_SPELL or 8, GetSpellHitModifier),
+    exp = expertise,
+  }
+  return caps.snapshot
+end
+function caps.stats(link)
+  if not link then return caps.empty end
+  local cached = caps.items[link]
+  if cached then return cached end
+  local stats = getStats(link)
+  if not stats then return end
+  local out = { def = 0, hit = 0, exp = 0 }
+  for k, v in pairs(stats) do
+    local stat = KEYS[k]
+    if stat == "shit" then stat = "hit" end
+    if out[stat] then
+      if not caps.number(v) then return end
+      out[stat] = out[stat] + v / (RATING[stat] or 1)
+    end
+  end
+  caps.items[link] = out
+  return out
+end
+caps.empty = { def = 0, hit = 0, exp = 0 }
+-- Remove only the unearned part of each item's linear score. Both choices
+-- start from the same character with the outgoing slot(s) subtracted.
+function caps.discount(t, old, item, second)
+  local function excess(total, stat, limit)
+    if not total then return 0 end
+    local room = math.max(0, limit - total + old[stat])
+    return math.max(0, item[stat] + second[stat] - room)
+  end
+  return W.def * 0.50 * excess(t.def, "def", 440)
+    + W.hit * (0.70 * excess(t.melee, "hit", 8) + 0.30 * excess(t.spell, "hit", 17))
+    + W.exp * (0.50 * excess(t.exp, "exp", 6.5) + 0.50 * excess(t.exp, "exp", 14))
+end
+function caps.compare(v, base, slot, id, link, otherSlot, partner)
+  if not caps.enabled() then return v, base end
+  local old = caps.stats(bare(GetInventoryItemLink("player", slot)))
+  local new = caps.stats(link or ("item:" .. id))
+  local extra = caps.stats(partner)
+  if not old or not new or not extra then return v, base end
+  if otherSlot then
+    local other = caps.stats(bare(GetInventoryItemLink("player", otherSlot)))
+    if not other then return v, base end
+    old = { def = old.def + other.def, hit = old.hit + other.hit, exp = old.exp + other.exp }
+  end
+  local t = caps.current()
+  return v - caps.discount(t, old, new, extra), base - caps.discount(t, old, old, caps.empty)
+end
+
 local function wornValue(slot)
   local v = worn[slot]
   if v ~= nil then return v end
@@ -707,29 +853,36 @@ local function fits(loc, hand, dw)
 end
 -- the best pair with the item: value, the partner's ID (nil = none in bags / bank), the hand the partner goes to, true when
 -- the partner lies in the bank
-local function bestPair(id, loc, link)
+local function bestPair(id, loc, link, base2)
   local dw = dualWield()
-  local best, bestP, bestHand, bestBank
+  local best, bestP, bestHand, bestBank, bestBase
   for _, hand in ipairs({ 16, 17 }) do
     if fits(loc, hand, dw) then
       local v = itemValue(id, hand, link)
       if v then
         local other = hand == 16 and 17 or 16
-        local pv, pid, pbank = 0, nil, nil
+        local function consider(value, partner)
+          local otherLink = partner and (partner.link or ("item:" .. partner.id))
+          local pair, baseline = caps.compare(v + value, base2, 16, id, link, 17, otherLink)
+          if not best or pair > best or (pair == best and partner and not bestP) then
+            best, bestBase = pair, baseline
+            bestP, bestHand, bestBank = partner and partner.id, other, partner and partner.bank
+          end
+        end
+        if not OH_LOC[loc] then consider(0) end
         for _, e in ipairs(bagList()) do
           if fits(e.loc, other, dw) and (e.id ~= id or ((Who.ItemCount and Who.ItemCount(e.id)) or (GetItemCount and GetItemCount(e.id, true)) or 0) >= 2) then
             local _, _, _, l2, _, c2, s2 = GetItemInfoInstant(e.id)
             if FLT.GearCanUse(l2, c2, s2) and forMyClass(e.id) then
               local ev = itemValue(e.id, other, e.link)
-              if ev and ev > pv then pv, pid, pbank = ev, e.id, e.bank end
+              if ev and ev > 0 then consider(ev, e) end
             end
           end
         end
-        if not best or v + pv > best then best, bestP, bestHand, bestBank = v + pv, pid, other, pbank end
       end
     end
   end
-  return best, bestP, bestHand, bestBank
+  return best, bestP, bestHand, bestBank, bestBase
 end
 GV._bagDirty = function() bagDirty = true end -- tests
 
@@ -755,10 +908,10 @@ function GV.Upgrade(id, link)
   if HAND_LOC[loc] then
     local mh = GetInventoryItemID and GetInventoryItemID("player", 16)
     if mh and select(4, GetItemInfoInstant(mh)) == "INVTYPE_2HWEAPON" then
-      local pair, partner, hand, inBank = bestPair(id, loc, link)
+      local current = wornValue(16)
+      if not current then return v end
+      local pair, partner, hand, inBank, base2 = bestPair(id, loc, link, current)
       if not pair or (OH_LOC[loc] and not partner) then return v end
-      local base2 = wornValue(16)
-      if not base2 then return v end
       return pair, pair - base2, false, base2, nil, setDelta(id, { 16, 17 }), true, partner, hand, inBank
     end
   end
@@ -782,6 +935,8 @@ function GV.Upgrade(id, link)
       -- weak off hand, whose small Value made any gain a big %); rings / trinkets (same gain): the weaker worn one.
       local va, vb = itemValue(id, slots[1], link), itemValue(id, slots[2], link)
       if not (va and vb) then return v end
+      va, a = caps.compare(va, a, slots[1], id, link)
+      vb, b = caps.compare(vb, b, slots[2], id, link)
       local useA
       if a <= 0 or b <= 0 then useA = a <= 0
       else
@@ -795,6 +950,7 @@ function GV.Upgrade(id, link)
     base = wornValue(slot); cover = { slot }
   end
   if not base then return v end
+  if not replaced then v, base = caps.compare(v, base, cover[1], id, link, cover[2]) end
   -- 7th value (6.2.13-beta9, user 20.11.: warlock, every item "slot empty"): something IS worn there - its Value is just 0
   -- (Geared Forever gives casters no armor weight, so plain white armor counts nothing)
   local wornThere = false
@@ -956,6 +1112,7 @@ function GV.ActiveKey()
   if not W then buildWeights() end
   local pick = type(CDB()) == "table" and CDB().gearSpec
   if pick == "custom" then local _, cur = GV.Profiles(); return "p" .. cur end
+  if (pick == "shockadin" or paladinModes[pick]) and isMaxPaladin() then return pick end
   if type(pick) == "number" then return "s" .. pick end
   if type(pick) == "string" and pick:sub(1, 5) == "pawn:" and specName == "Pawn" then return pick end
   return autoTree and ("s" .. autoTree) or nil
@@ -963,7 +1120,7 @@ end
 function GV.OtherSpecs()
   local out = {}
   local specs = GV.Specs()
-  for i, sp in ipairs(specs) do out[#out + 1] = { key = "s" .. i, label = L[sp.name] } end
+  GV.AddSpecOptions(out, specs, true)
   for i, pr in ipairs((GV.Profiles())) do out[#out + 1] = { key = "p" .. i, label = pr.name } end
   for _, sc in ipairs(GV.PawnScales()) do out[#out + 1] = { key = sc.key, label = sc.name, pawn = true } end
   return out
@@ -973,6 +1130,7 @@ end
 function GV.WithSpec(key, fn, set)
   if not W then buildWeights() end
   local pick = tonumber(key:match("^s(%d)$")) or (key:sub(1, 5) == "pawn:" and key) or nil
+  if (key == "shockadin" or paladinModes[key]) and isMaxPaladin() then pick = key end
   local pn = tonumber(key:match("^p(%d+)$"))
   if pn then
     local list, cur = GV.Profiles()
@@ -1366,21 +1524,23 @@ end
 -- the (set, spec) pairs: { set, key, label }
 function GV.SetPairs()
   if pairList and pairGen == GV.gen then return pairList end
-  pairList, pairGen = {}, GV.gen
+  -- (6.16.0-beta14, user's error after login: GV.OtherSpecs can build the weights, which empties pairList - so the list is built in a
+  -- local and kept only at the end, with the generation as it is then)
+  local list = {}
   local sets = GV.Sets()
-  if #sets == 0 then return pairList end
-  local specs = GV.OtherSpecs()
+  local specs = #sets > 0 and GV.OtherSpecs() or {}
   for _, set in ipairs(sets) do
     local sp = type(set.specs) == "table" and next(set.specs) and set.specs
     local got
     for _, o in ipairs(sp and specs or {}) do
       if sp[o.key] then
         -- (sets of beta13-26 could hold several specs: the first one stays)
-        if got then sp[o.key] = nil else got = true; pairList[#pairList + 1] = { set = set, key = o.key, label = o.label } end
+        if got then sp[o.key] = nil else got = true; list[#list + 1] = { set = set, key = o.key, label = o.label } end
       end
     end
   end
-  return pairList
+  pairList, pairGen = list, GV.gen
+  return list
 end
 -- the gear set the main Value compares with (chosen in the Gear Planner, per character): name, set; nil = what is worn
 function GV.Base()
@@ -1679,8 +1839,14 @@ end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED",
   "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-  "PLAYERBANKSLOTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event)
+  "PLAYERBANKSLOTS_CHANGED", "COMBAT_RATING_UPDATE", "UNIT_DEFENSE", "UNIT_AURA", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, event, unit)
+  if event == "UNIT_AURA" or event == "UNIT_DEFENSE" then
+    if unit == "player" then caps.snapshot = nil end
+    return
+  end
+  caps.snapshot = nil
+  if event == "COMBAT_RATING_UPDATE" or event == "PLAYER_REGEN_ENABLED" then return end
   if event == "BAG_UPDATE_DELAYED" or event:find("BANK") then bagDirty = true; return end -- only marks the list (bestPair) old
   if event == "PLAYER_EQUIPMENT_CHANGED" then
     resetWorn(); setWorn = nil; bagDirty = true; linksSynced = nil

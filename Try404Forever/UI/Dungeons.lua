@@ -949,6 +949,7 @@ local function createDungeonPanel(parent)
   local renderKey
   local bossSelection={}
   local recipeSectionOpen={} -- "dungeonKey:bossIndex" -> false when collapsed
+  local bossAbilityView=false -- 6.16.0-beta6: the boss pane shows the abilities instead of the loot (raids, Data/BossAbilities.lua)
   local questSelection={}
   local questFactionFilter={}
 
@@ -2190,6 +2191,24 @@ local function createDungeonPanel(parent)
       -- ornate gold divider that closes the boss header
       local dv=host:CreateTexture(nil,"ARTWORK"); FLT.SetTex(dv, ASSET_ROOT.."divider_ornate")
       dv:SetPoint("TOPLEFT",108,-66); dv:SetPoint("TOPRIGHT",-24,-66); dv:SetHeight(20)
+      -- 6.16.0-beta6 (user 13.12.2026: "hier im boss loot brauchen wir einen umschalter um statt dem loot die jeweiligen Faehigkeiten des
+      -- bosses anzuzeigen"): Loot | Abilities for the bosses of a raid with known abilities
+      local raidAbil=(not isTrash) and FLT.BOSS_ABILITIES and FLT.BOSS_ABILITIES[d.name]
+      local abilMode=raidAbil and bossAbilityView or false
+      if raidAbil then
+        local function switch(on)
+          if bossAbilityView==on then return end
+          bossAbilityView=on
+          for i,pane in pairs(detailPanes) do pane:Hide(); detailPanes[i]=nil end -- every boss of the raid in the new view
+          selectBoss(newIdx)
+        end
+        local ab=UI.GoldButton(host,L["Abilities"],84,22,nil,11); ab:SetPoint("TOPRIGHT",-26,-42); ab:SetActive(abilMode)
+        local lb=UI.GoldButton(host,L["Loot"],62,22,nil,11); lb:SetPoint("RIGHT",ab,"LEFT",-4,0); lb:SetActive(not abilMode)
+        ab:SetScript("OnClick",function() switch(true) end); lb:SetScript("OnClick",function() switch(false) end)
+        local function tip(b,text) b:HookScript("OnEnter",function(self) GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(text,1,1,1,true); GameTooltip:Show() end); b:HookScript("OnLeave",function() GameTooltip:Hide() end) end
+        tip(ab,L["Show what the boss does in the fight instead of its loot."]); tip(lb,L["Show the boss's loot."])
+        if UI.NewMark then local nm=UI.NewMark(host,string.format(L["New in OneForAll %s."],"6.16.0")); nm:SetPoint("BOTTOMLEFT",ab,"TOPRIGHT",-6,-6) end
+      end
       local lsf=dframe("ScrollFrame",host,"UIPanelScrollFrameTemplate"); lsf:SetPoint("TOPLEFT",12,math.min(-106,-90-(host.descH or 0))); lsf:SetPoint("BOTTOMRIGHT",-2,8); tidyScroll(lsf,right)
       local lchild=dframe("Frame",lsf); lchild:SetSize(515,1); lsf:SetScrollChild(lchild)
       local ly=-2
@@ -2212,7 +2231,44 @@ local function createDungeonPanel(parent)
         recipes=first -- (a new list: the index of GetBossRecipes stays as it is)
       end
       loot=gear
-      if #loot==0 and next(own) then
+      if abilMode then
+        local list=raidAbil[boss.name] or {}
+        if #list==0 then
+          local none=dtext(lchild,"GameFontDisable"); none:SetPoint("TOPLEFT",8,ly-8); none:SetWidth(495); none:SetJustifyH("LEFT")
+          none:SetText(L["The abilities of this boss are not known yet."]); ly=ly-44
+        end
+        for j,a in ipairs(list) do
+          local sid=a[1]
+          local name,_,icon
+          if C_Spell and C_Spell.GetSpellName then name=C_Spell.GetSpellName(sid) elseif GetSpellInfo then name,_,icon=GetSpellInfo(sid) end
+          local row=dframe("Button",lchild); row:SetSize(510,34); row:SetPoint("TOPLEFT",0,ly); ly=ly-36
+          cardBg(row,0.055,0.067,0.080,(j%2==0) and 0.96 or 0.88)
+          local hi=makeTexture(row,"HIGHLIGHT",0.30,0.36,0.44,0.10); hi:SetPoint("TOPLEFT",1,-1); hi:SetPoint("BOTTOMRIGHT",-1,1)
+          local ic=row:CreateTexture(nil,"ARTWORK"); ic:SetSize(26,26); ic:SetPoint("LEFT",7,0); FLT.SetTex(ic, (a[3] and a[3]~="" and ("Interface\\Icons\\"..a[3])) or icon or "Interface\\Icons\\INV_Misc_QuestionMark") -- (beta7: the game shows a red "?" for the new Forever spells)
+          local nm=FLT.NewFS(row, nil,"OVERLAY","GameFontNormal"); nm:SetPoint("TOPLEFT",42,-3); nm:SetWidth(455); nm:SetJustifyH("LEFT"); nm:SetText(name or NM(a[2]))
+          local ds=FLT.NewFS(row, nil,"OVERLAY","GameFontDisableSmall"); ds:SetPoint("TOPLEFT",42,-19); ds:SetWidth(455); ds:SetJustifyH("LEFT")
+          if ds.SetWordWrap then ds:SetWordWrap(false) end
+          -- one line of the game's description; the spell's data may come only after a moment (beta7: it was still empty on the first look)
+          local function showDesc()
+            local desc=(C_Spell and C_Spell.GetSpellDescription or GetSpellDescription)
+            desc=desc and desc(sid)
+            nm:ClearAllPoints()
+            if desc and desc~="" then nm:SetPoint("TOPLEFT",42,-3); ds:SetText((desc:gsub("[\r\n]+"," "))); ds:Show()
+            else nm:SetPoint("LEFT",42,0); ds:Hide() end
+          end
+          showDesc()
+          if not ds:IsShown() and Spell and Spell.CreateFromSpellID then
+            local sp=Spell:CreateFromSpellID(sid)
+            if sp and sp.ContinueOnSpellLoad then pcall(sp.ContinueOnSpellLoad,sp,showDesc) end
+          end
+          row:SetScript("OnEnter",function(self)
+            if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self,"ANCHOR_RIGHT") end -- (beta8: at the mouse, like the loot)
+            if not (GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID,GameTooltip,sid)) then GameTooltip:AddLine(name or a[2],1,0.82,0.20) end
+            GameTooltip:Show()
+          end)
+          row:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        end
+      elseif #loot==0 and next(own) then
         -- (only recipes: they are below)
       elseif #loot==0 then
         local none=dtext(lchild,"GameFontDisable"); none:SetPoint("TOPLEFT",8,ly-8); none:SetWidth(495); none:SetJustifyH("LEFT"); none:SetText(L[isTrash and N"No curated trash loot is present in the current embedded beta data set." or (d.dataStatus=="partial" and N"Loot for this new Forever dungeon has not been recorded yet. It will be added once drop data is available." or (boss and boss.worldDropsOnly and N"This boss has no boss-specific loot - it only drops random world items (the same as in Classic)." or N"No boss-specific loot is recorded for this boss in the current Forever data."))])
@@ -2277,7 +2333,7 @@ local function createDungeonPanel(parent)
         end
       end
 
-      if recipes and #recipes>0 then
+      if recipes and #recipes>0 and not abilMode then
         local sk=d.key..":"..newIdx
         local open=recipeSectionOpen[sk] -- collapsed by default, open when the boss's own recipes are in it (beta28)
         if open==nil then open=next(own)~=nil end
@@ -2738,9 +2794,9 @@ local function createDungeonPanel(parent)
       local statusValue
       do
         local sLoc,eLoc=questPlaces(d,q.id,q.starts,q.turnin)
-        ry=placeRow(rchild,ry,N"Starts at",q.starts,sLoc)
-        -- a chain that starts elsewhere: its first step's start right under it (6.2.17-beta14, Discord shemshari 25.11.: The
-        -- Spider God "starts with Master Gadrin ... but really, it starts by obtaining a Venom Bottle")
+        -- a chain that starts elsewhere: its first step's start (6.2.17-beta14, Discord shemshari 25.11.: The Spider God "starts with
+        -- Master Gadrin ... but really, it starts by obtaining a Venom Bottle") - ABOVE the quest's own giver since 6.16.0-beta2 (Discord
+        -- fenrelius 12.12.2026, Rot and Regret: "Starts at" led to the ent Woodwyrd, not to the pylon where the chain begins)
         local ch=q.id and FLT.QUEST_PREREQ_CHAINS and FLT.QUEST_PREREQ_CHAINS[q.id]
         local first=ch and ch[1]
         if first and first.id and first.id~=q.id then
@@ -2751,6 +2807,7 @@ local function createDungeonPanel(parent)
           local what=(fp and fp~="" and fp) or NM(first.name)
           if what then ry=placeRow(rchild,ry,N"Chain starts at",what,fLoc) end
         end
+        ry=placeRow(rchild,ry,N"Starts at",q.starts,sLoc)
         if (q.turnin and q.turnin~="") or eLoc then ry=placeRow(rchild,ry,N"Turn in",q.turnin~="" and q.turnin or nil,eLoc) end
       end
       -- no "Dungeon" row (we are in its tab) and "Status" only when the quest is not available - the chip above shows it
@@ -3268,7 +3325,8 @@ local function createDungeonPanel(parent)
     local sep="  |cff8a7a5a|||r  "
     if d.raid then
       local rr,rg,rb=raidColor(d.size)
-      dmeta:SetText("|cff"..hex(lr,lg,lb)..string.format(L["LV %s"],tostring(d.level)).."|r"..sep.."|cff"..hex(rr,rg,rb)..string.format(L["%s players"],tostring(d.size or "?")).."|r"..sep.."|cffd9d4c7"..zoneText.."|r"..(d.raidStatus and (sep.."|cff66f080"..L[d.raidStatus].."|r") or ""))
+      -- (raids: just "Open" since 6.16.0-beta9, the date ran out of the head; it stays in the tooltip of the list)
+      dmeta:SetText("|cff"..hex(lr,lg,lb)..string.format(L["LV %s"],tostring(d.level)).."|r"..sep.."|cff"..hex(rr,rg,rb)..string.format(L["%s players"],tostring(d.size or "?")).."|r"..sep.."|cffd9d4c7"..zoneText.."|r"..(d.raidStatus and (sep.."|cff66f080"..L["Open"].."|r") or ""))
     else
       dmeta:SetText("|cff"..hex(lr,lg,lb)..string.format(L["LV %s"],tostring(d.level)).."|r"..sep.."|cffd9d4c7"..zoneText.."|r"..sep.."|cff"..hex(sr,sg,sb)..L[sideName].."|r"..(d.betaNew and (sep.."|cff66f080"..L["New in Forever"].."|r") or ""))
     end

@@ -59,7 +59,7 @@ local function cdText(ready)
 end
 local function itemID(s) return tonumber(tostring(s):match("item:(%d+)")) end
 local function itemTip(owner, link)
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  if UI.TipAtMouse then UI.TipAtMouse(owner) else GameTooltip:SetOwner(owner, "ANCHOR_RIGHT") end
   if not pcall(GameTooltip.SetHyperlink, GameTooltip, link) then GameTooltip:AddLine(link) end
   GameTooltip:Show()
 end

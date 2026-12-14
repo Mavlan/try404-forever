@@ -380,7 +380,7 @@ end
 local function rowTooltip(self)
   local r = self.data
   if not r then return end
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
   if GameTooltip.SetItemByID and r.id then GameTooltip:SetItemByID(r.id) else GameTooltip:AddLine(itemName(r.id, r.name)) end
   if r.need then
     GameTooltip:AddLine(" ")

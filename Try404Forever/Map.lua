@@ -462,13 +462,8 @@ local function ensureMarker()
   return marker
 end
 
--- a controller in use (GamePadEnable alone is 1 also without one, user 06.11.)
-local function padActive()
-  if not GetCVar or GetCVar("GamePadEnable") ~= "1" then return false end
-  local ok, ids = pcall(function() return C_GamePad and C_GamePad.GetAllDeviceIDs and C_GamePad.GetAllDeviceIDs() end)
-  return ok and type(ids) == "table" and #ids > 0
-end
-FLT.PadActive = padActive
+-- a controller in use: FLT.PadActive (MapWatch.lua, 6.16.0-beta1 - the map watch there needs it before this file)
+local padActive = FLT.PadActive
 -- the controller drives the cursor right now (6.2.12-beta22, Discord nexneko 18.11.: "Keyboard + Mouse, no gamepad - cannot click
 -- on the sign post": GamePadEnable = 1 and some device that counts as a pad, so padActive() was true for a mouse player). A
 -- click on a map pin with a controller needs the game's controller cursor; without the function: padActive()
@@ -483,6 +478,8 @@ end
 local function forceMap(mapID)
   -- the map is open already: only switch it (no panel shown from our code)
   if WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.SetMapID then
+    -- (6.16.0-beta1: with a controller through the game's own code - SetMapID from ours tainted the map)
+    if padActive() then return FLT.SwitchMap(mapID) and true or "pending" end
     if pcall(WorldMapFrame.SetMapID, WorldMapFrame, mapID) then return true end
   end
   -- with a controller the map must be opened by the player (6.2.2, Discord kaanu 08.11.): opened from addon code it
@@ -560,7 +557,8 @@ local function positionMarker(book, mapID)
   if not WorldMapFrame then return end
 
   -- Some clients only accept SetMapID after the frame has become visible.
-  if WorldMapFrame.SetMapID then
+  -- (not with a controller, 6.16.0-beta1: FLT.SwitchMap switched it through the game's code; SetMapID from ours taints the map)
+  if WorldMapFrame.SetMapID and not padActive() then
     local current = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
     if current ~= mapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, mapID) end
   end
@@ -590,11 +588,12 @@ end
 local function pendingHook()
   if FLT._mapPendingHook or not (WorldMapFrame and WorldMapFrame.HookScript) then return end
   FLT._mapPendingHook = true
-  WorldMapFrame:HookScript("OnShow", function(f)
+  FLT.OnMapShown(function(f)
     local p = FLT._mapPending
     if not p then return end
     FLT._mapPending = nil
-    if f.SetMapID then pcall(f.SetMapID, f, p.mapID) end
+    if InCombatLockdown and InCombatLockdown() then return end
+    FLT.SwitchMap(p.mapID)
     if not p.book then return end -- a whole zone (FLT:ShowZoneMap): no marker
     C_Timer.After(0.05, function() positionMarker(p.book, p.mapID) end)
     C_Timer.After(0.25, function() positionMarker(p.book, p.mapID) end)

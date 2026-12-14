@@ -245,7 +245,7 @@ local function newRow()
   b.map:SetScript("OnClick", function(self) if self.loc and FLT.ShowOnMap then FLT:ShowOnMap(self.loc) end end)
   b:SetScript("OnEnter", function(self)
     if not (self.item or self.key) then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
     if self.key and self.key:sub(1, 2) == "s:" then -- section heading (beta25)
       GameTooltip:AddLine(self.text:GetText() or "", GOLD[1], GOLD[2], GOLD[3])
       GameTooltip:AddLine(self.isDone and L["Done - no longer checked. Right-click: check it again."] or L["Right-click: mark this section as done."], 0.62, 0.62, 0.62, true)
@@ -1010,7 +1010,7 @@ function UI.CreateSkillUpPage(parent)
         b.cost:SetText(""); b.note:SetText(where and ("|cffffd060" .. where .. "|r") or string.format(L["%d in bags"], bags))
         b:SetScript("OnEnter", function(self)
           if not self.item then return end
-          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
           if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) else GameTooltip:AddLine(itemName(self.item)) end
           local CL = FLT.CraftList
           local places; if CL and CL.Stock then places = select(2, CL.Stock(self.item)) end
