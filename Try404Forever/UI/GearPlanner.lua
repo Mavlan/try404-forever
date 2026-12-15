@@ -1927,7 +1927,6 @@ function UI.CreateGearPlanner(parent)
   local function bisListLabel() for _, o in ipairs(BIS_LIST_OPTS) do if o.key == bisView.list then return o.label end end return L["Pre Raid"] end
   bisView.list = "preraid"
   local bisSrc = UI.GoldButton(right, L["Pre Raid"], 112, 22, nil, 11); bisSrc:SetPoint("TOPRIGHT", -32, -79)
-  if UI.NewMark then local nm = UI.NewMark(right, string.format(L["New in OneForAll %s."], "6.16.0")); nm:SetPoint("BOTTOMLEFT", bisSrc, "TOPRIGHT", -6, -6); bisSrc.newMark = nm end
   do local arrow = bisSrc:CreateTexture(nil, "OVERLAY"); arrow:SetSize(12, 12); arrow:SetPoint("RIGHT", -8, 0)
     FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron"); arrow:SetTexCoord(0, 0.5, 0, 1) end
   bisSrc:SetScript("OnClick", function(self)
@@ -2006,7 +2005,7 @@ function UI.CreateGearPlanner(parent)
   -- shows the class / spec pickers (and hides the controls of the other tabs) - returns the spec shown
   local function showBis(on)
     for _, b in pairs(bisClassBtns) do b:SetShown(on) end
-    bisTitle:SetShown(on); bisSrc:SetShown(on); bisSlotBtn:SetShown(on); if bisSrc.newMark then bisSrc.newMark:SetShown(on) end
+    bisTitle:SetShown(on); bisSrc:SetShown(on); bisSlotBtn:SetShown(on)
     if on then bisSrc:SetLabel(bisListLabel()) end
     if on then bisSlotBtn:SetLabel(bisView.slot and (SW(SLOT_NAME[bisView.slot]) or "") or L["All slots"]) end
     box:SetShown(not on); title:SetShown(not on)

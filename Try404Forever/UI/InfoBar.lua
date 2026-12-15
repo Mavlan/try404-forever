@@ -221,7 +221,8 @@ add({ key = "xp", label = N"Experience", icon = "Interface\\Icons\\INV_Misc_Book
       BreakUpLargeNumbers and BreakUpLargeNumbers(need) or need), 1, 0.82, 0, 1, 1, 1)
     local rest = call(GetXPExhaustion)
     if rest and rest > 0 then tt:AddDoubleLine(L["Rested"], BreakUpLargeNumbers and BreakUpLargeNumbers(rest) or rest, 0.44, 0.66, 1, 1, 1, 1) end
-    local qxp, n = FLT.QoL and FLT.QoL.CompletedQuestXP and FLT.QoL.CompletedQuestXP()
+    local qxp, n
+    if FLT.QoL and FLT.QoL.CompletedQuestXP then qxp, n = FLT.QoL.CompletedQuestXP() end -- (beta13: "a and f()" kept only qxp)
     if qxp and qxp > 0 then tt:AddDoubleLine(fmt(L["Finished quests (%d)"], n or 0), "+" .. (BreakUpLargeNumbers and BreakUpLargeNumbers(qxp) or qxp), 0.3, 1, 0.3, 1, 1, 1) end
   end })
 

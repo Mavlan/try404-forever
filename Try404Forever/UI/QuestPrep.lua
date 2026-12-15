@@ -61,7 +61,10 @@ local function pickupFor(det)
   local best, bd = mine[1], nil
   for _, text in ipairs(mine) do
     local loc = FLT.QuestLoc and FLT:QuestLoc(nil, text)
-    local c, x, y = loc and wpos(loc.mapID, loc.x, loc.y)
+    -- (6.17.0-beta13, Discord #help 15.12.2026: "loc and wpos(...)" kept only the first of wpos's three values, so x / y were nil
+    -- for a giver with a known place - Zul'Farrak's preparation)
+    local c, x, y
+    if loc then c, x, y = wpos(loc.mapID, loc.x, loc.y) end
     if c then
       local dd = (c == pc and 0 or 1e12) + (x - wx) ^ 2 + (y - wy) ^ 2
       if not bd or dd < bd then best, bd = text, dd end

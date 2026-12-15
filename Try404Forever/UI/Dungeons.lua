@@ -2207,7 +2207,6 @@ local function createDungeonPanel(parent)
         ab:SetScript("OnClick",function() switch(true) end); lb:SetScript("OnClick",function() switch(false) end)
         local function tip(b,text) b:HookScript("OnEnter",function(self) GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(text,1,1,1,true); GameTooltip:Show() end); b:HookScript("OnLeave",function() GameTooltip:Hide() end) end
         tip(ab,L["Show what the boss does in the fight instead of its loot."]); tip(lb,L["Show the boss's loot."])
-        if UI.NewMark then local nm=UI.NewMark(host,string.format(L["New in OneForAll %s."],"6.16.0")); nm:SetPoint("BOTTOMLEFT",ab,"TOPRIGHT",-6,-6) end
       end
       local lsf=dframe("ScrollFrame",host,"UIPanelScrollFrameTemplate"); lsf:SetPoint("TOPLEFT",12,math.min(-106,-90-(host.descH or 0))); lsf:SetPoint("BOTTOMRIGHT",-2,8); tidyScroll(lsf,right)
       local lchild=dframe("Frame",lsf); lchild:SetSize(515,1); lsf:SetScrollChild(lchild)

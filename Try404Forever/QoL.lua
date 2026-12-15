@@ -29,7 +29,6 @@ local DEFAULTS = {
   tipMousePos = "BOTTOMRIGHT", -- position preset, the feature itself remains off by default
   junkKey = "alt-right", -- key used to mark junk
   ahScan = true, gvMode = "overall", tentWhisperCN = false,
-  dungeonPosition = true,
   runTracker = true, -- dungeon and raid tracker
   ahSource = "auto",
   bagsAH = true, -- value full-bag items using auction prices
@@ -1445,8 +1444,30 @@ do
     if ok and type(text) == "string" and text ~= "" then return text end
     return nil -- not loaded yet: ask again later
   end
+  -- buffs given by an item whose use text does not name the buff (6.17.0-beta27, Discord tamorand 13.12.2026: the Soulstone card's
+  -- click did nothing - it tried to cast the buff). Buff spell ID -> items, best first; used on yourself (target = true)
+  local ITEM_BUFFS = {
+    [20707] = { 16896, 16895, 16893, 16892, 5232 }, -- Soulstone Resurrection: Major, Greater, (plain), Lesser, Minor Soulstone
+  }
+  local function namedItemBuff(buff)
+    for spellID, items in pairs(ITEM_BUFFS) do
+      local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(spellID)
+      local name = (type(info) == "table" and info.name) or (GetSpellInfo and GetSpellInfo(spellID))
+      if name and name:lower() == buff:lower() then
+        for _, id in ipairs(items) do
+          if QoL.Count(id) > 0 then
+            local info2 = C_Item and C_Item.GetItemInfo or GetItemInfo
+            return { id = id, name = (info2 and info2(id)) or ("item:" .. id), target = true }
+          end
+        end
+        return false
+      end
+    end
+  end
   local function buffItem(buff)
     if buffItems[buff] ~= nil then return buffItems[buff] or nil end
+    local named = namedItemBuff(buff)
+    if named ~= nil then return named or nil end -- (not cached: the bags decide each time, and the check is a few lookups)
     local numSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
     local itemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
     local info = C_Item and C_Item.GetItemInfo or GetItemInfo
@@ -1530,7 +1551,8 @@ do
           elseif not knownSpell(c.spell) and buffItem(c.spell) then -- an item in your bags gives this buff (buff food): use it
             local it = buffItem(c.spell)
             sb:SetAttribute("type", "item"); sb:SetAttribute("item", "item:" .. it.id); sb:SetAttribute("target-slot", nil); sb:SetAttribute("spell", nil)
-            sb:SetAttribute("unit", nil); sb.itemName = it.name
+            -- an item used on someone (Soulstone): on yourself, your target stays (6.17.0-beta27)
+            sb:SetAttribute("unit", it.target and "player" or nil); sb.itemName = it.name
           else
             sb.itemName = nil
             -- always on yourself (6.2.2, user 09.11.: with a friendly target the buff went on the target)
@@ -1710,7 +1732,10 @@ do
     end
     -- dead or a ghost (user 07.11.): no cards, nothing can be cast; UNIT_AURA after the resurrection checks again
     local dead = not test and UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")
-    if #due == 0 or dead or (not test and QoL.Get("buffSleepCities") and inCapital()) then
+    -- on a flight path (6.17.0-beta27, Discord svish 14.12.2026 "Sleep during flight"): nothing can be cast there - no cards;
+    -- PLAYER_CONTROL_GAINED after landing checks again
+    local flying = not test and UnitOnTaxi and UnitOnTaxi("player")
+    if #due == 0 or dead or flying or (not test and QoL.Get("buffSleepCities") and inCapital()) then
       if holder then holder:Hide() end
     else
       if not holder then makeHolder() end
@@ -4270,6 +4295,7 @@ local EVENTS = {
 for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player") else pcall(ev.RegisterEvent, ev, "UNIT_AURA") end
 pcall(ev.RegisterEvent, ev, "MINIMAP_UPDATE_TRACKING") -- Find Herbs / Minerals in the buff reminder (6.2.2)
+pcall(ev.RegisterEvent, ev, "PLAYER_CONTROL_LOST"); pcall(ev.RegisterEvent, ev, "PLAYER_CONTROL_GAINED") -- buff reminder: flight paths (6.17.0-beta27)
 -- buff reminder: weapon enchants are no aura (user 05.11.: Flametongue clicked off gave no card until another buff
 -- changed) - the weapon enchant / inventory events check too (debounced)
 pcall(ev.RegisterEvent, ev, "WEAPON_ENCHANT_CHANGED")
@@ -4354,6 +4380,8 @@ local function onEventSafe(_, event, ...)
     if SPK.pending then applySparkles() end; if QoL.Get("buffReminder") then checkBuffs() end
     if movablePending then local l = movablePending; movablePending = nil; for name in pairs(l) do makeMovable(name) end end
   elseif event == "PLAYER_REGEN_DISABLED" then QoL.BuffCombatStart()
+  elseif event == "PLAYER_CONTROL_LOST" or event == "PLAYER_CONTROL_GAINED" then
+    if QoL.Get("buffReminder") then C_Timer.After(0.5, checkBuffs) end -- a flight path starts / ends (UnitOnTaxi is set a moment later)
   elseif event == "ZONE_CHANGED_NEW_AREA" then if QoL.Get("buffReminder") and QoL.Get("buffSleepCities") then checkBuffs() end
   elseif event == "CHAT_MSG_LOOT" then lootMessage(...)
   elseif event == "CHAT_MSG_MONEY" then moneyMessage()

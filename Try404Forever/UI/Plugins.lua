@@ -96,6 +96,11 @@ local API = { version = 1 }
 function API.GetVersion()
   return (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "?"
 end
+-- the language Try404 Guide shows its texts in: "zhCN", "zhTW", "enUS", "deDE", "frFR", "esES" or "ptBR" (6.17.0-beta26; Discord Endrios 14.12.2026 for
+-- his plugin "OneForAll Gamepad" - plugins should not read OneForAllDB.language themselves). A change needs a /reload.
+function API.GetLanguage()
+  return FLT.Language and FLT.Language() or "enUS"
+end
 -- a page in the "3rd party plugins" tab; true, or false and why
 function API.RegisterPanel(spec)
   if type(spec) ~= "table" then return false, "spec: a table" end

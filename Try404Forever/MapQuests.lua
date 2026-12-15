@@ -370,6 +370,29 @@ end
 -- the cursor and shows its tooltip. It is a child of the map, so it never runs while the map is closed.
 local cleanupPanel
 local watch, hovered, hoveredHit, wt = nil, nil, false, 0
+-- 6.17.0-beta26 (Discord Endrios 14.12.2026, plugin "OneForAll Gamepad"): with the game's Gamepad UI the map's crosshair (SoftCursor)
+-- counts like the mouse - a pin within 12 units of its middle is under it, the same reach the game gives its own map pins
+-- (Blizzard_MapCanvas UpdateGamepadCursor). Our own check, so plugins need not touch our pins.
+local function padCross()
+  local sc = SoftCursor
+  if not (sc and sc.IsShown and sc:IsShown() and InputUtil and InputUtil.IsGamepadUIEnabled) then return nil end
+  local ok, on = pcall(InputUtil.IsGamepadUIEnabled)
+  if not (ok and on) then return nil end
+  local l, b, w, h = sc:GetRect()
+  if not l then return nil end
+  local s = sc:GetEffectiveScale() or 1
+  return (l + w / 2) * s, (b + h / 2) * s, 12 * ((UIParent and UIParent:GetEffectiveScale()) or 1)
+end
+local function under(p, cx, cy, r)
+  if p:IsMouseOver() then return true end
+  if not cx then return false end
+  local x, y = p:GetCenter()
+  if not x then return false end
+  local s = p:GetEffectiveScale() or 1
+  local dx, dy = x * s - cx, y * s - cy
+  return dx * dx + dy * dy <= r * r
+end
+MQ._padCross, MQ._under = padCross, under -- (tests)
 local function unhover()
   if hovered then if hoveredHit then hitLeave(hovered) else onLeave() end end
   hovered = nil
@@ -380,8 +403,9 @@ local function watchTick(_, el)
   wt = 0
   if cleanupPanel and cleanupPanel:IsShown() and cleanupPanel:IsMouseOver() then unhover(); return end
   local p, hit
-  for i = 1, used do if pool[i]:IsMouseOver() then p = pool[i]; break end end
-  if not p then for i = 1, nHits do if hits[i]:IsMouseOver() then p, hit = hits[i], true; break end end end
+  local cx, cy, r = padCross()
+  for i = 1, used do if under(pool[i], cx, cy, r) then p = pool[i]; break end end
+  if not p then for i = 1, nHits do if under(hits[i], cx, cy, r) then p, hit = hits[i], true; break end end end
   if p == hovered then return end
   unhover()
   if p then hovered, hoveredHit = p, hit and true or false; if hit then hitEnter(p) else onEnter(p) end end

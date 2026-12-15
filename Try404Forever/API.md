@@ -190,6 +190,8 @@ A recipe:
 ## Other
 
     api.GetVersion()   -- OneForAll's version, e.g. "6.10.0"
+    api.GetLanguage()  -- the language Try404 Guide shows its texts in: "zhCN", "zhTW", "enUS", "deDE", "frFR", "esES" or "ptBR" (since 6.17.0);
+                       -- the player changes it in OneForAll's settings, a change needs a /reload
 
 ## What stays private
 
