@@ -363,6 +363,14 @@ local function haveBuy(id)
   if SU.NoOwn() then return FLT.CraftList and FLT.CraftList.InBags and FLT.CraftList.InBags(id) or 0 end
   return SU.Have(id)
 end
+-- how many of a bought material the player should hold before starting: what he owned and the plan uses, plus what is
+-- bought (6.18.0-beta2, user 16.12.2026: "ich habe sogar genau die menge im bag wie dran steht" - 193 Bolts of Silk Cloth
+-- bought and not ticked: need - craft also counted the bolts that earlier steps of the plan craft for skill and pass on)
+local function wantBuy(m, n)
+  if not m then return n end
+  if m.own then return (m.own - (m.ownLeft or 0)) + m.buy end
+  return m.need - m.craft
+end
 local remain, prepS = {}, {} -- reused by refreshGuide (SU.RemainingMats, SU.PrepStatus)
 local function refreshGuide()
   if not (guide and guide:IsShown() and gplan) then return end
@@ -422,7 +430,7 @@ local function refreshGuide()
       or (tgt == "tsm" and L["Open the auction house, copy the search for TSM and buy everything on it."] or L["Open the auction house and buy:"]), grey = true } }
     for _, sh in ipairs(plan.ah) do
       local m = plan.mats[sh.id]
-      local want = m and (m.need - m.craft) or sh.n
+      local want = wantBuy(m, sh.n)
       items[#items + 1] = { item = sh.id, text = itemName(sh.id), right = sh.n .. "x  ~" .. money((sh.price or 0) * sh.n), done = haveBuy(sh.id) >= want, indent = 1 }
     end
     ahClosed = section("ah", L["Auction house"], items)
@@ -440,7 +448,7 @@ local function refreshGuide()
     local items = { { text = L["Trade supplies vendors sell these (in every big city):"], grey = true } }
     for _, sh in ipairs(plan.vendor) do
       local m = plan.mats[sh.id]
-      local want = m and (m.need - m.craft) or sh.n
+      local want = wantBuy(m, sh.n)
       local have = haveBuy(sh.id)
       items[#items + 1] = { item = sh.id, text = itemName(sh.id), right = sh.n .. "x  " .. money((sh.price or 0) * sh.n), done = have >= want, indent = 1,
         buy = have < want and (want - have) or nil }
@@ -533,6 +541,8 @@ local function refreshGuide()
         txt = txt .. "\n|cff9d9d9d" .. string.format(L["%d - %d: about %d crafts, buy for %d"], st.start or st.from, st.to, math.ceil(st.expected - 1e-9), st.safe) .. "|r"
       end
       if st.tool then txt = txt .. "\n|cffffd060" .. string.format(L["Needs %s in your bags"], itemName(st.tool)) .. "|r" end
+      -- a campsite station bought for it (6.18.0-beta12): put it down next to your campfire
+      if st.station then txt = txt .. "\n|cffffd060" .. string.format(L["Needs a %s nearby - put it down at your campfire"], itemName(st.station)) .. "|r" end
       -- Craft (and Craft all: what is left of this step from the current skill; not for Enchanting, every enchant needs
       -- an item to click) while the step is the current one and the recipe is known
       local craft
@@ -595,7 +605,7 @@ local function createGuide()
   ghint:SetText(L["You can open this window with Alt + right-click on the minimap button."])
   gsend:SetScript("OnClick", function()
     -- the auction house list and the materials without a price (beta17)
-    local list = {}
+    local list = gprof and SU.AHPatterns(gplan, gprof, state(gprof).known) or {}
     for _, sh in ipairs(gplan and gplan.ah or {}) do list[#list + 1] = sh end
     for _, sh in ipairs(gplan and gplan.other or {}) do local h = haveBuy(sh.id); if h < sh.n then list[#list + 1] = { id = sh.id, n = sh.n - h } end end
     SU.SendShopping({ ah = list }, "OneForAll Skill-Up", function(ok, missing, kind)

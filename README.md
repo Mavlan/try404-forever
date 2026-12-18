@@ -28,7 +28,7 @@
 - **副本底图**：使用暴雪羊皮纸地图和 Santiago Reyes 授权的手绘地图。
 
 
-> 当前源码与 [CurseForge 6.17.0.1 提交包](https://www.curseforge.com/wow/addons/try404/files) 对应。
+> 当前源码与 [CurseForge 6.18.0.1 提交包](https://www.curseforge.com/wow/addons/try404/files) 对应。
 
 ## 装备、套装与声望
 

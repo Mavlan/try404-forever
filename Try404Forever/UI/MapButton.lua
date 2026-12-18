@@ -32,7 +32,7 @@ local ROWS = {
   { key = "mapQuestsGrey", label = N"Low level quests (grey)", sub = true, parent = "mapQuests" }, -- 6.2.12-beta15
   { key = "guildMap", label = N"Guild members" }, -- 6.2.2 (user 09.11.: a switch for it on the map)
   { key = "mapFog", label = N"Remove Fog" },
-  { key = "mapFade", label = N"See-through map while moving", new = "6.17.0" }, -- 6.17.0-beta28 (user 15.12.2026 "ja dann mach rein")
+  { key = "mapFade", label = N"See-through map while moving" }, -- 6.17.0-beta28 (user 15.12.2026 "ja dann mach rein")
   { key = "mapZoneLevel", label = N"Zone level range" },
   { key = "dungeonMapKey", label = N"Dungeon map on M",
     get = function() return type(OneForAllDB) == "table" and OneForAllDB.dungeonMapKey ~= false end,

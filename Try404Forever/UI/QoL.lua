@@ -16,6 +16,7 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
+  bookAlertPopup = "6.18.0", -- Library Book alert as a popup again (beta5)
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -1342,6 +1343,8 @@ local function createQoLPanel(parent)
     function() return FLT.IsNearbyAlertsEnabled and FLT:IsNearbyAlertsEnabled() and true or false end,
     function(v) if FLT.SetNearbyAlertsEnabled then FLT:SetNearbyAlertsEnabled(v) end end)
   -- 6.2.7 (user 13.11.: "damit man es ausschalten kann waehrend man fliegt")
+  -- 6.18.0-beta5 (user 16.12.2026): popup (as before 6.14.0) or chat line
+  check(g, N"As a popup", N"Shows a popup with Open Map, Dismiss and Snooze 30 min instead of the chat line.", nil, "bookAlertPopup", 24)
   check(g, N"Not while flying", N"No book alert while you are on a flight path or flying mount.", nil, "bookAlertNoFlying", 24)
   check(g, N"Boat and zeppelin timer", N"A small window with the times while you stand at a ship dock or zeppelin tower.", N"Shows when the boat, zeppelin or airship of that dock arrives and leaves, counting down. It appears by itself near the dock and goes when you walk away; drag it where you like. The times are estimates from the server clock.", "dockTimer")
   check(g, N"Pet ability alerts (Hunter)", N"Popup when a beast nearby teaches a higher ability rank your pets can learn.", nil, nil, nil,

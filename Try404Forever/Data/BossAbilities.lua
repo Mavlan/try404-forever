@@ -28,3 +28,8 @@ FLT.BOSS_ABILITIES = {
     ["Onyxia"] = { { 15847, "Tail Sweep", "inv_misc_monsterscales_05" }, { 17086, "Breath", "spell_fire_fire" }, { 18392, "Fireball", "spell_fire_flamebolt" }, { 18435, "Flame Breath", "spell_fire_fire" }, { 18500, "Wing Buffet", "inv_misc_monsterscales_14" }, { 19633, "Knock Away", "inv_gauntlets_05" }, { 19983, "Cleave", "ability_warrior_cleave" }, { 20279, "Summon Player", "temp" }, { 22191, "Heated Ground", "spell_fire_fire" }, { 22686, "Bellowing Roar", "spell_shadow_charm" }, { 26662, "Berserk", "spell_shadow_unholyfrenzy" }, { 1297589, "Engulfing Flames", "spell_fire_fire" } },
   },
 }
+-- Try404: Method and Icy Veins Forever spell references, see RaidTactics.lua.
+FLT.BOSS_ABILITIES["Barrow Deeps"]["Del'lynar Songwood"] = {{1297881, "Arcane Orb"}, {1297898, "Inexorable Advance"}, {1295641, "Arcane Cascade"}, {1295659, "Runic Tempest"}}
+FLT.BOSS_ABILITIES["Barrow Deeps"]["Ravus and Darlissa"] = {{1309016, "Love Crazed"}, {1292375, "Primal Attraction"}, {1292406, "Out With a Bang"}, {1292465, "Ravish"}}
+FLT.BOSS_ABILITIES["Barrow Deeps"]["Sonya Darkhallow"] = {{1292387, "Shadow Strike"}, {1305053, "Shadow Barrage"}, {1285610, "Avatar of Vengeance"}, {1310753, "Mark of the Raven"}}
+FLT.BOSS_ABILITIES["Barrow Deeps"]["Umbrinoth"] = {{1295687, "Infernal Slash"}, {1295704, "Mark of Doom"}, {1295767, "Mark of Chaos"}, {1295719, "Rain of Chaos"}, {1295984, "Nether Tear"}}

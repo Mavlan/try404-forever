@@ -77,6 +77,7 @@ FLT.DUNGEON_REGISTRY["Scarlet Monastery: Library"] = {
             id = 1394,
             liveXPFallback = 4200,
             name = "Final Passage",
+            inside = 1160, -- the step done in the dungeon: Test of Lore (the book in the Library); this one is the turn-in (Discord ryndal 16.12.2026)
             requires = 25,
             faction = "Horde",
             pickup = "Parqual Fintallas, Undercity (57.8, 65.4)",

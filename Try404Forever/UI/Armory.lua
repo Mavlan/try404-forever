@@ -319,6 +319,53 @@ local function itemTooltip(owner, id, name, slot, q)
   if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. id) then GameTooltip:AddLine(name or (L["Item"] .. " " .. id)) end
   GameTooltip:Show()
 end
+-- PvP gear prices (6.18.0-beta10, Discord hypno1337 17.12.2026 "PvP gear cost not always displayed", user 18.12.: "wenn du die pvp
+-- kosten hast, kannst du sie eintragen"): the guides disagree (marks per slot, honor after the hotfixes), so the prices are READ at the
+-- PvP vendors - honor and marks per item, account-wide in OneForAllDB.pvpCosts[itemID] = { { amount, icon }, ... } - and shown under
+-- the item in the Armory's tooltip. Only items of our PvP sets are kept.
+local pvpIDs
+local function pvpItem(id)
+  if not pvpIDs then
+    pvpIDs = {}
+    for _, s in ipairs(FLT.ARMORY_SETS or {}) do
+      if s.g == "pvp" then for _, it in ipairs(s.i or {}) do pvpIDs[it[1]] = true end end
+    end
+  end
+  return pvpIDs[id]
+end
+local function readPvPVendor()
+  if not (GetMerchantNumItems and GetMerchantItemCostInfo and GetMerchantItemCostItem and type(OneForAllDB) == "table") then return end
+  for i = 1, GetMerchantNumItems() or 0 do
+    local link = GetMerchantItemLink and GetMerchantItemLink(i)
+    local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+    local n = id and pvpItem(id) and (GetMerchantItemCostInfo(i) or 0) or 0
+    if n > 0 then
+      local c = {}
+      for k = 1, n do
+        local tex, value = GetMerchantItemCostItem(i, k)
+        if type(value) == "number" and value > 0 then c[#c + 1] = { value, tex } end
+      end
+      if #c > 0 then OneForAllDB.pvpCosts = OneForAllDB.pvpCosts or {}; OneForAllDB.pvpCosts[id] = c end
+    end
+  end
+end
+do
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("MERCHANT_SHOW")
+  ev:SetScript("OnEvent", function() FLT.SafeCall("PvPCosts", readPvPVendor) end)
+end
+FLT._armoryReadPvP = readPvPVendor -- (tests)
+local function costText(id)
+  local c = type(OneForAllDB) == "table" and OneForAllDB.pvpCosts and OneForAllDB.pvpCosts[id]
+  if type(c) ~= "table" or not c[1] then return end
+  local parts = {}
+  for _, x in ipairs(c) do
+    local v = BreakUpLargeNumbers and BreakUpLargeNumbers(x[1]) or tostring(x[1])
+    parts[#parts + 1] = x[2] and (v .. " |T" .. tostring(x[2]) .. ":0|t") or v
+  end
+  return table.concat(parts, "  ")
+end
+FLT._armoryCostText = costText -- (tests)
 local function itemClick(id, name, slot, q, button)
   if H.handleDungeonItemClick then H.handleDungeonItemClick({ id = id, name = name, slot = slot, quality = q }, button) end
 end
@@ -838,7 +885,11 @@ local function createArmoryPanel(parent)
     r.star = UI.WishStar(r); r.star:SetPoint("RIGHT", -10, 0)
     r.go = UI.GoldButton(r, L["Show"], 54, 20, nil, 11); r.go:SetPoint("RIGHT", -38, 0)
     r:SetHitRectInsets(0, 96, 0, 0) -- no item tooltip over "Show" and the star (like the gear planner)
-    r:SetScript("OnEnter", function(self) itemTooltip(self, self.it[1], self.itName, self.it[3], self.it[4]) end)
+    r:SetScript("OnEnter", function(self)
+      itemTooltip(self, self.it[1], self.itName, self.it[3], self.it[4])
+      local cost = costText(self.it[1]) -- (a PvP piece whose price was read at its vendor)
+      if cost then GameTooltip:AddLine(" "); GameTooltip:AddDoubleLine(L["Price"], cost, 1, 0.82, 0, 1, 1, 1); GameTooltip:Show() end
+    end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:SetScript("OnClick", function(self, button) itemClick(self.it[1], self.itName, self.it[3], self.it[4], button) end)
     pieceRows[i] = r

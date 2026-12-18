@@ -151,7 +151,7 @@ end
 -- farm everything. Tools (rods, hammers) are not used up and still count (SU.Have).
 function SU.NoOwn() local d = type(OneForAllDB) == "table" and OneForAllDB.skillUp; return d and d.noOwn == true or false end
 function SU.HaveMat(id)
-  if SU.NoOwn() and not (FLT.TOOL_ITEMS and FLT.TOOL_ITEMS[id]) then return 0 end
+  if SU.NoOwn() and not SU.IsToolItem(id) then return 0 end
   return SU.Have(id)
 end
 
@@ -205,12 +205,44 @@ end
 function SU.SetSkipped(prof, spell, on) SU.Skipped(prof)[spell] = on and true or nil end
 function SU.SkippedCount(prof) local n = 0; for _ in pairs(SU.Skipped(prof)) do n = n + 1 end; return n end
 function SU.ClearSkipped(prof) if type(OneForAllDB) == "table" and OneForAllDB.skillUp and OneForAllDB.skillUp.skip then OneForAllDB.skillUp.skip[prof] = nil end end
+-- can the player put down this campsite station (its camping recipe known; p = the profession state)
+function SU.HasStation(name, p)
+  local s = FLT.STATION_SPELL and FLT.STATION_SPELL[name]
+  if not s then return false end
+  return (p and p.known and p.known[s]) or (IsPlayerSpell and IsPlayerSpell(s)) or false
+end
+-- the campsite station a recipe needs: name, the station as an item, the skill from which it can be put down (nil = none)
+function SU.StationOf(r)
+  local st = r and FLT.RECIPE_STATION and FLT.RECIPE_STATION[r.s]
+  local it = st and FLT.STATION_ITEM and FLT.STATION_ITEM[st]
+  return st, it and it[1], it and it[2]
+end
+-- a recipe with a station is plannable (6.18.0-beta12, user 18.12.2026: "man kann ja den fermenter auch einfach kaufen? preise im AH
+-- haben wir ja. und den benötigten skill weißt du"): its camping recipe known, or the station item usable at the recipe's skill and
+-- in the bags or with an auction house price - the plan then buys it (or makes it) like a tool, once
+function SU.StationOK(r, p)
+  local st, item, from = SU.StationOf(r)
+  if not st then return true end
+  if SU.HasStation(st, p) then return true end
+  if not item or (from or 0) > (r.req or r.y or 0) then return false end
+  return SU.Have(item) > 0 or SU.AHPrice(item) ~= nil
+end
+local stationItems -- item -> true (counted like a tool: one is enough, never used up)
+function SU.IsToolItem(id)
+  if FLT.TOOL_ITEMS and FLT.TOOL_ITEMS[id] then return true end
+  if not stationItems then
+    stationItems = {}
+    for _, it in pairs(FLT.STATION_ITEM or {}) do stationItems[it[1]] = true end
+  end
+  return stationItems[id] or false
+end
 function SU.Acquire(prof, r, p, opts, fac)
   if r.side and fac and r.side ~= fac then return nil end
   if SU.Skipped(prof)[r.s] then return nil end
   if FLT.CRAFT_COOLDOWN and FLT.CRAFT_COOLDOWN[r.s] then return nil end -- Mooncloth & co.: days between crafts
-  -- Sewing Machine / Iron Oven: campsite stations put down only at skill 300 (6.8.0-beta17, Data/ProfessionTools.lua)
-  if FLT.RECIPE_STATION and FLT.RECIPE_STATION[r.s] then return nil end
+  -- a campsite station (Fermenter, Spinning Wheel, Tanning Rack ... Sewing Machine / Iron Oven at 300; Data/ProfessionTools.lua):
+  -- planned only when you can put it down (6.18.0-beta8, user 17.12.2026: Viridian Dye planned without a Fermenter)
+  if not SU.StationOK(r, p) then return nil end
   if (p.known and p.known[r.s]) or r.start then return 0, "known" end
   if r.ri and not SU.HasRep(r.ri) then return nil end
   local spec = r.ri and FLT.RECIPE_SPEC and FLT.RECIPE_SPEC[r.ri] -- Weaponsmith / Goblin ... patterns: only that specialization
@@ -392,7 +424,7 @@ local function keptRoute(prof, opts, from, to, avail, list, minAt)
     end
   end
   if #segs == 0 or segs[1].a ~= from or segs[#segs].b ~= to then return nil end
-  return segs
+  return segs, k.totalV
 end
 -- steps marked done by hand in the guide (right-click, beta19): OneForAllCharDB.skillUpDone[prof][key]; a new route
 -- starts without them
@@ -410,7 +442,16 @@ local function keepRoute(prof, opts, to, segs)
   local db = routeDB(); if not db then return end
   if type(OneForAllCharDB.skillUpDone) == "table" then OneForAllCharDB.skillUpDone[prof] = nil end
   local t = { to = to, ah = opts.ah and true or false, vendor = opts.vendor == true, segs = {} }
-  for _, g in ipairs(segs) do t.segs[#t.segs + 1] = { g.r.s, g.a, g.b } end
+  -- totalV: the spread of the whole route (6.18.0-beta4) - the kept route takes its safety buffer from it, so the crafts and
+  -- materials of the steps left do not grow while you skill (user 16.12.2026: "eigentlich moechte ich das nicht")
+  local tv = 0
+  for _, g in ipairs(segs) do
+    t.segs[#t.segs + 1] = { g.r.s, g.a, g.b }
+    if not g.toolStep then
+      for x = g.a, g.b - 1 do local ch = SU.Chance(g.r, x); if ch > 0 then tv = tv + (1 - ch) / (ch * ch) end end
+    end
+  end
+  t.totalV = tv
   db[prof] = t
 end
 
@@ -440,7 +481,7 @@ function SU.Plan(prof, opts)
     end
   end
   local function capAt(s) local c = cap; for _, t in ipairs(trainings) do if s >= t.at then c = t.cap end end return c end
-  local ctx = { from = from, to = to, trainings = trainings, acqC = acqC, acqK = acqK, feeUnknown = feeUnknown, fac = fac, avail = avail, list = list }
+  local ctx = { from = from, to = to, trainings = trainings, acqC = acqC, acqK = acqK, feeUnknown = feeUnknown, fac = fac, avail = avail, list = list, p = p }
   -- a recipe from a trainer can be started only once one of its teachers opens his window (SU.TrainerMinSkill / RecipeTeachers,
   -- beta10 / beta11)
   local minAt = {}
@@ -454,7 +495,8 @@ function SU.Plan(prof, opts)
       if m and m > 0 then minAt[r] = m end
     end
   end
-  local kept = keptRoute(prof, opts, from, to, avail, list, minAt)
+  local kept, keptV = keptRoute(prof, opts, from, to, avail, list, minAt)
+  ctx.totalV0 = kept and keptV or nil
   if kept then local pl = SU.Build(prof, kept, ctx); pl.kept = true; return pl end
   -- owned materials: pass 1 prices everything; later passes make the owned share of what the last plan needs free
   local cover = {}
@@ -612,6 +654,9 @@ function SU.Build(prof, segs, ctx)
     steps[#steps + 1] = { r = g.r, from = g.a, to = g.b, start = g.a0 or g.a, expected = e, var = v, toolStep = g.toolStep }
     totalV = totalV + v
   end
+  -- a kept route: the buffer of the whole route, shared by spread - the steps left keep their share and it shrinks with progress
+  -- (before beta4 the buffer was worked out for the steps left alone, so each of them got more crafts after skilling)
+  if ctx.totalV0 and ctx.totalV0 > totalV then totalV = ctx.totalV0 end
   local buffer = SU.Z90 * math.sqrt(totalV)
   local pool, mats, shop = {}, {}, {}
   local function avail(id) if pool[id] == nil then pool[id] = SU.HaveMat(id) end return pool[id] end
@@ -624,12 +669,17 @@ function SU.Build(prof, segs, ctx)
   -- parent: the prep (intermediate craft) these materials are for (beta31: its reagents count only while it is not made)
   local function need(id, n, step, depth, parent)
     if n <= 0 then return end
-    local m = mats[id] or { id = id, need = 0, have = 0, buy = 0, craft = 0 }; mats[id] = m
+    -- own = what the player had when the plan was made (6.18.0-beta2): m.have also counts bolts the plan itself crafts on the way
+    local m = mats[id]
+    if not m then local o = SU.HaveMat(id) or 0; m = { id = id, need = 0, have = 0, buy = 0, craft = 0, own = o, ownLeft = o }; mats[id] = m end
     m.need = m.need + n
     local take = math.min(avail(id), n); pool[id] = pool[id] - take; m.have = m.have + take
+    -- of what the pool gives, the owned part first; the rest are bolts earlier steps of this plan craft (for skill) and pass
+    -- on - they are not a bag material to fetch (6.18.0-beta3, user 16.12.2026: "193 / 215 in bags" after buying the 193)
+    local takeOwn = math.min(m.ownLeft, take); m.ownLeft = m.ownLeft - takeOwn
     local rest = n - take
     local use = parent and parent.use or step.use -- what this step takes from the bags (owned + bought, not crafted on the way; beta25)
-    if rest <= 0 then use[id] = (use[id] or 0) + n; return end
+    if rest <= 0 then if takeOwn > 0 then use[id] = (use[id] or 0) + takeOwn end; return end
     local mk = byItem[id]
     local buy, src = SU.BuyPrice(id)
     local mustMake = FLT.TOOL_BOP and FLT.TOOL_BOP[id] and mk and depth < 4 -- runed rods: bind on pickup, only made
@@ -666,7 +716,7 @@ function SU.Build(prof, segs, ctx)
       local extra = crafts * (mk.c or 1) - rest
       if extra > 0 then pool[id] = (pool[id] or 0) + extra end
     else
-      use[id] = (use[id] or 0) + n
+      use[id] = (use[id] or 0) + takeOwn + rest
       m.buy = m.buy + rest
       local sh = shop[id] or { id = id, n = 0, src = src, price = buy }; shop[id] = sh
       sh.n = sh.n + rest
@@ -677,6 +727,12 @@ function SU.Build(prof, segs, ctx)
   end
   -- the tool once: listed with the materials (owned) or crafted / bought like a reagent; a better rod also does
   ensureTool = function(r, step, depth)
+    -- the campsite station as an item (6.18.0-beta12): bought or made once, unless its camping recipe is known
+    local st, sItem = SU.StationOf(r)
+    if sItem and not SU.HasStation(st, ctx.p) then
+      if (depth or 0) == 0 then step.station = sItem end
+      if not tools[sItem] then tools[sItem] = true; need(sItem, 1, step, (depth or 0) + 1) end
+    end
     local item = toolFor(r, tools)
     if not item then return end
     if (depth or 0) == 0 then step.tool = item end
@@ -794,10 +850,9 @@ function SU.RemainingMats(plan, prof, skill, out, prep)
   out = out or {}
   for k in pairs(out) do out[k] = nil end
   prep = prep or SU.PrepStatus(plan, prof, skill)
-  local tool = FLT.TOOL_ITEMS
   local function add(use, f)
     for id, n in pairs(use) do
-      if tool and tool[id] then out[id] = 1 else out[id] = (out[id] or 0) + n * f end
+      if SU.IsToolItem(id) then out[id] = 1 else out[id] = (out[id] or 0) + n * f end
     end
   end
   for _, st in ipairs(plan.steps) do
@@ -809,6 +864,7 @@ function SU.RemainingMats(plan, prof, skill, out, prep)
         if s and pr.n > 0 and s.left > 0 then add(pr.use, s.left / pr.n) end
       end
       if st.tool then out[st.tool] = 1 end
+      if st.station then out[st.station] = 1 end
     end
   end
   for id, n in pairs(out) do out[id] = math.ceil(n - 1e-6); if out[id] <= 0 then out[id] = nil end end
@@ -974,6 +1030,24 @@ function SU.TSMSearch(plan)
     end
   end
   return table.concat(terms, ";"), #terms, missing
+end
+-- the patterns the plan buys at the auction house (6.18.0-beta7, user 17.12.2026: "wäre cool wenn man die auction house pattern auch
+-- gleich an auctionator übergibt"), for the head of the shopping list: { {id = recipe item, n = 1} } - not those known (known =
+-- spell -> true of the profession state), ticked off in the guide or already in the bags
+function SU.AHPatterns(plan, prof, known)
+  local out, seen = {}, {}
+  local function add(s)
+    local r = s.r
+    if not (s.learn == "ah" and r and r.ri) or seen[r.ri] then return end
+    seen[r.ri] = true
+    if (known and known[r.s]) or (IsPlayerSpell and IsPlayerSpell(r.s)) or (SU.StepDone and SU.StepDone(prof, "l:" .. r.s)) then return end
+    if GetItemCount and (GetItemCount(r.ri, true) or 0) > 0 then return end
+    out[#out + 1] = { id = r.ri, n = 1 }
+  end
+  for _, st in ipairs(plan and plan.steps or {}) do
+    if st.kind == "craft" then add(st); for _, pr in ipairs(st.prep or {}) do add(pr) end end
+  end
+  return out
 end
 -- the shopping list to Auctionator or, without it, to TSM (copy popup); done(ok, missing) as SendToAuctionator
 function SU.SendShopping(plan, listName, done, tries)

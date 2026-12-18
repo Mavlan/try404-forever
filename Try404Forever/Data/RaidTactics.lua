@@ -34,29 +34,8 @@ FLT.RaidTactics = {
     enUS={"Amethrax", "Crystal Breaker", "Clear the frontal. Swap after Crystal Breaker.", "The cone knocks back and leaves vulnerability. Keep the next tank clear until impact.", "Geode Pulse", "Keep healing after the initial pulse.", "Expect about five more seconds of damage. Plan healing across the entire pulse.", "Unstable Amethyst", "Watch amethyst damage. Keep attacking from safe angles.", "Longer fights add healing pressure. Stabilize tank swaps and then commit damage cooldowns.", "Stagger tank positions. Taunt after impact and keep the cone facing away.", "Stay behind the flank. Check facing after each swap before moving.", "Cast from a safe flank. Leave room for the incoming tank.", "Split healing on overlaps. Cover the incoming tank while others heal the pulse."},
   },
   -- https://talentsforever.com/raids/barrow-deeps/dellynar-songwood
-  ["barrow:Del'lynar Songwood"] = {
-    preview=true, order={3, 1, 2, 2},
-    ids={1295764, 1297966, 1297898}, shapes={"kite", "spread", "out"},
-    zhCN={"德琳娜·歌木", "奥术宝珠", "观察宝珠追踪目标与剩余能量。", "技能资料显示接触玩家会消耗能量，剩余能量可能伤害全团。拦截顺序待验证。", "时间停止", "控制前先稳住血线。", "资料显示可能全团失去行动能力。持续治疗能否覆盖全程仍待确认。", "不可阻挡的推进", "留意本体和镜像的落点。", "闪现后本体与镜像附近都可能爆炸，预留撤离通道。", "标记本体，观察闪现后仇恨是否保留。", "预留退路，先看镜像范围再接近。", "观察宝珠轨迹，记录谁接触后消耗了能量。", "控制前预铺持续治疗，观察宝珠结算时机。"},
-    zhTW={"德琳娜·歌木", "奧術寶珠", "觀察寶珠追蹤目標與剩餘能量。", "技能資料顯示接觸玩家會消耗能量，剩餘能量可能傷害全團。攔截順序待驗證。", "時間停止", "控制前先穩住血線。", "資料顯示可能全團失去行動能力。持續治療能否覆蓋全程仍待確認。", "不可阻擋的推進", "留意本體和鏡像的落點。", "閃現後本體與鏡像附近都可能爆炸，預留撤離通道。", "標記本體，觀察閃現後仇恨是否保留。", "預留退路，先看鏡像範圍再接近。", "觀察寶珠軌跡，記錄誰接觸後消耗了能量。", "控制前預鋪持續治療，觀察寶珠結算時機。"},
-    enUS={"Del'lynar Songwood", "Arcane Orb", "Track the orb and its remaining charges.", "Contact appears to spend charges, with leftovers damaging the raid. Soak order is unconfirmed.", "Time Stop", "Stabilize health before the stun.", "The spell suggests a raid stun. Verify duration and healing coverage in combat.", "Inexorable Advance", "Watch the caster and its images.", "A blink may trigger blasts around both caster and images. Leave an exit lane.", "Mark the original and check threat after each blink.", "Check image positions before moving back in.", "Track which contacts consume orb charges.", "Precast heals before the stun and watch orb resolution."},
-  },
   -- https://talentsforever.com/raids/barrow-deeps/ravus-and-darlissa
-  ["barrow:Ravus and Darlissa"] = {
-    preview=true, order={1, 3, 2, 3},
-    ids={1292353, 1292375, 1293030}, shapes={"dual", "kite", "adds"},
-    zhCN={"拉弗斯与达莉莎", "永恒羁绊", "双目标分别标记。", "羁绊并不能证明共享血量。开怪后先确认两边血条和伤害联动。", "原始吸引", "留意被强制移动的玩家。", "技能可能引导玩家走向配对目标。能否通过控制或位移解除尚不确定。", "臣服者", "记录魅惑人数和首领强化。", "技能资料提示魅惑会强化首领。不要预设可以直接驱散。", "开怪前分配双目标，观察两者能否分开拉。", "队友被魅惑时先停范围伤害，确认敌我状态。", "标记异常移动的玩家，观察可用的控制手段。", "关注双坦血量，记录魅惑能否解除。"},
-    zhTW={"拉弗斯與達莉莎", "永恆羈絆", "雙目標分別標記。", "羈絆並不能證明共享血量。開怪後先確認兩邊血條和傷害聯動。", "原始吸引", "留意被強制移動的玩家。", "技能可能引導玩家走向配對目標。能否通過控制或位移解除尚不確定。", "臣服者", "記錄魅惑人數和首領強化。", "技能資料提示魅惑會強化首領。不要預設可以直接驅散。", "開怪前分配雙目標，觀察兩者能否分開拉。", "隊友被魅惑時先停範圍傷害，確認敵我狀態。", "標記異常移動的玩家，觀察可用的控制手段。", "關注雙坦血量，記錄魅惑能否解除。"},
-    enUS={"Ravus and Darlissa", "Eternal Bondage", "Mark both bosses separately.", "The bond does not prove shared health. Compare both health bars before choosing a kill order.", "Primal Attraction", "Watch for forced movement.", "Players may be drawn together. Whether movement skills or control can break it is unknown.", "Subjects", "Track charms and boss buffs.", "Charmed players may empower the bosses. Do not assume a standard dispel works.", "Assign both targets and check whether they can be separated.", "Pause cleave during charms until targets are identified.", "Mark forced movement and test available control.", "Cover both tanks and verify whether charms can be removed."},
-  },
   -- https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow
-  ["barrow:Sonya Darkhallow"] = {
-    preview=true, order={3, 2, 1, 1},
-    ids={1292396, 1293181, 1305053}, shapes={"out", "kite", "out"},
-    zhCN={"索妮娅·暗谷", "刀扇", "注意近身伤害和后续流血。", "技能记录同时包含物理伤害和持续流血，站位范围有待验证。", "暗影步", "点名后留意原位置。", "首领可能闪到玩家附近并释放暗影波，别让撤退方向穿过人群。", "暗影弹幕", "留意击退方向和地面暗池。", "资料显示弹幕伴随击退与残留区域。先观察地面再回位。", "观察暗影步后的目标变化，预留接回首领的路线。", "刀扇后检查流血，避免连续吃到暗影波。", "分散观察点名，不要背对暗池。", "留出持续治疗应对流血，观察暗影步目标。"},
-    zhTW={"索妮婭·暗谷", "刀扇", "注意近身傷害和後續流血。", "技能記錄同時包含物理傷害和持續流血，站位範圍有待驗證。", "暗影步", "點名後留意原位置。", "首領可能閃到玩家附近並釋放暗影波，別讓撤退方向穿過人羣。", "暗影彈幕", "留意擊退方向和地面暗池。", "資料顯示彈幕伴隨擊退與殘留區域。先觀察地面再回位。", "觀察暗影步後的目標變化，預留接回首領的路線。", "刀扇後檢查流血，避免連續喫到暗影波。", "分散觀察點名，不要背對暗池。", "留出持續治療應對流血，觀察暗影步目標。"},
-    enUS={"Sonya Darkhallow", "Fan of Knives", "Watch for nearby hits and bleeds.", "Spell data shows a physical hit followed by a bleed. The safe radius is unconfirmed.", "Shadowstep", "Watch the targeted location.", "A teleport may send a wave through the target area. Leave a clear path.", "Shadow Barrage", "Check knockback paths and pools.", "The barrage may displace players and leave pools. Check the floor before returning.", "Watch targeting after Shadowstep and leave room to recover the boss.", "Check for bleeds after Fan of Knives and avoid the next wave.", "Spread to identify targets and keep pools out of your knockback path.", "Plan sustained healing for bleeds and watch teleport targets."},
-  },
   -- https://talentsforever.com/raids/hyjal-summit/bandalar
   ["hyjal:Bandalar"] = {
     preview=false, order={2, 3, 1, 3},
@@ -198,21 +177,6 @@ FLT.RaidTankBrief = {
     zhTW={"雙坦 · 每次重擊後換", "雙坦輪換，當前坦背靠牆，副坦避開正面。", "正面重擊會擊退。先約好接手位置，避免兩坦一起喫。", "水晶重擊命中後，副坦立即嘲諷。", "別在讀條中搶嘲。原坦確認首領轉目標後離開正面，下次重擊後再接回來。", "重擊前開減傷，接手後保持首領背對團隊。", "若副坦沒有就位，立刻喊外部減傷，別默默硬喫第二擊。"},
     enUS={"Two tanks · swap every hit", "Two tanks. Active tank against the wall, backup clear of the cone.", "Agree on a pickup point so the knockback does not hit both tanks.", "Taunt immediately after each Crystal Breaker lands.", "Do not taunt mid-cast. Once the target changes, step aside until the next impact.", "Mitigate before impact. Keep the cone away from the raid.", "If the backup is late, call for external help before another hit."},
   },
-  ["Del'lynar Songwood"]={icons={3,1,2},
-    zhCN={"预览 · 坦克人数待核实", "主坦先标记本体。", "镜像是否需要单独建立仇恨还没有实战依据。", "闪现后检查首领目标。", "暂未确认是否清仇恨，不能把闪现写成固定换坦点。", "时间停止前预留减伤。", "观察控制期间是否仍会受到普攻。"},
-    zhTW={"預覽 · 坦克人數待覈實", "主坦先標記本體。", "鏡像是否需要單獨建立仇恨還沒有實戰依據。", "閃現後檢查首領目標。", "暫未確認是否清仇恨，不能把閃現寫成固定換坦點。", "時間停止前預留減傷。", "觀察控制期間是否仍會受到普攻。"},
-    enUS={"Preview · tanks unknown", "Mark the original caster.", "Separate threat on images is unverified.", "Check the boss target after a blink.", "A threat reset is unconfirmed. Do not assume a mandatory swap.", "Prepare mitigation before Time Stop.", "Verify whether melee continues through the stun."},
-  },
-  ["Ravus and Darlissa"]={icons={1,2,3},
-    zhCN={"预览 · 双目标待核实", "开怪前先分配两名观察目标的坦克。", "双目标不等于必须双坦，能否分拉仍待实测。", "出现强制移动时检查仇恨。", "尚未确认魅惑能否命中坦克，不预设换坦时机。", "留意魅惑人数和首领强化。", "观察伤害是否随人数变化，再调整减伤安排。"},
-    zhTW={"預覽 · 雙目標待覈實", "開怪前先分配兩名觀察目標的坦克。", "雙目標不等於必須雙坦，能否分拉仍待實測。", "出現強制移動時檢查仇恨。", "尚未確認魅惑能否命中坦克，不預設換坦時機。", "留意魅惑人數和首領強化。", "觀察傷害是否隨人數變化，再調整減傷安排。"},
-    enUS={"Preview · two targets", "Assign one observer per boss.", "Two targets do not prove two tanks are required.", "Check targets during forced movement.", "Tank charm eligibility and swap timing are unknown.", "Watch charms and boss buffs.", "Check damage changes before setting cooldown timings."},
-  },
-  ["Sonya Darkhallow"]={icons={2,1,3},
-    zhCN={"预览 · 换坦条件未知", "主坦先留出机动空间。", "首领可能离开原位，别把队伍堵在墙角。", "暗影步后确认当前目标。", "点名不一定意味着丢失仇恨，暂未证实需要嘲讽接手。", "刀扇后检查流血。", "观察流血能否叠加，不能据此指定换坦层数。"},
-    zhTW={"預覽 · 換坦條件未知", "主坦先留出機動空間。", "首領可能離開原位，別把隊伍堵在牆角。", "暗影步後確認當前目標。", "點名不一定意味着丟失仇恨，暫未證實需要嘲諷接手。", "刀扇後檢查流血。", "觀察流血能否疊加，不能據此指定換坦層數。"},
-    enUS={"Preview · swap unknown", "Leave space to move.", "The boss may teleport. Avoid trapping players in corners.", "Check the target after Shadowstep.", "A targeted ability need not reset threat. A forced taunt is unverified.", "Check bleeds after Fan of Knives.", "Stacking is unknown. No verified bleed threshold exists."},
-  },
   ["Bandalar"]={icons={3,2,1},
     zhCN={"双坦分工 · 不轮换", "主坦拉首领，副坦专接树人。", "没有固定换坦要求。主坦让正面挥砍始终朝外。", "副坦每波接齐树人，带到首领侧面。", "从侧面靠近，别穿过正面挥砍，也别挡天怒撤离路线。", "天怒点名的人出队，主坦别跟着转头。", "副坦接怪时先保护治疗，再把树人集中起来。"},
     zhTW={"雙坦分工 · 不輪換", "主坦拉首領，副坦專接樹人。", "沒有固定換坦要求。主坦讓正面揮砍始終朝外。", "副坦每波接齊樹人，帶到首領側面。", "從側面靠近，別穿過正面揮砍，也別擋天怒撤離路線。", "天怒點名的人出隊，主坦別跟着轉頭。", "副坦接怪時先保護治療，再把樹人集中起來。"},
@@ -283,4 +247,53 @@ FLT.RaidTankBrief = {
     zhTW={"主坦穩龍頭 · 副坦保仇恨", "主坦背靠牆，副坦保持第二仇恨。", "地面階段不按層數換坦。主坦喫擊退掉仇恨時，由副坦穩住龍頭。", "起飛後分邊接雛龍，別進龍蛋區。", "約65%起飛。先保護治療，深呼吸來時帶着雛龍離開路徑。", "約40%落地，主坦重新接龍，副坦收尾。", "先確認仇恨再讓輸出開打。提前安排防恐，恐懼結束後立即檢查龍頭方向。"},
     enUS={"Lead tank + threat backup", "Main tank back to wall. Off-tank stay second on threat.", "No stack swap. Cover threat loss after Wing Buffet without turning the dragon.", "Split whelp pickups on takeoff. Stay out of the eggs.", "At roughly 65%, cover healers and move adds out of the breath lane.", "Main tank secure the landing around 40%. Backup finish adds.", "Confirm threat before DPS resumes. Plan fear protection and check facing after fears."},
   },
+}
+
+-- https://www.method.gg/wow-forever/raids/the-barrow-deeps/dellynar-songwood
+FLT.RaidTactics["barrow:Del'lynar Songwood"] = {source="Method", reviewed="2026-12-18", preview=false, ids={1297881, 1297898, 1295641}, shapes={"intercept", "out", "spread"}, order={1, 3, 2, 1},
+  zhCN={"德琳娜·歌木", "奥术宝珠", "两组轮流分摊，每次接球后换坦。", "当前坦后退，本组至少三人站在首领和坦克之间拦球。易伤持续30秒，别连续接球。", "无情推进", "提前回中场，看清方向再穿到对面。", "跑位前让出通道，别在场边被逼进死角。", "奥术瀑流", "镜像闪现后马上离开落点。", "坦克将首领拉离镜像，等范围伤害结束再回去。", "每颗球后换坦，接手的人带自己那组分摊。", "跟组接球，镜像贴脸就撤，等坦克带开再打。", "留出横穿场地的路线，符文风暴点名开自保。", "分组预抬接球组，符文风暴点名优先单补。"},
+  zhTW={"德琳娜·歌木", "奧術寶珠", "兩組輪流分攤，每次接球後換坦。", "當前坦後退，本組至少三人站在首領和坦克之間攔球。易傷持續30秒，別連續接球。", "無情推進", "提前回中場，看清方向再穿到對面。", "跑位前讓出通道，別在場邊被逼進死角。", "奧術瀑流", "映象閃現後馬上離開落點。", "坦克將首領拉離映象，等範圍傷害結束再回去。", "每顆球後換坦，接手的人帶自己那組分攤。", "跟組接球，映象貼臉就撤，等坦克帶開再打。", "留出橫穿場地的路線，符文風暴點名開自保。", "分組預抬接球組，符文風暴點名優先單補。"},
+  enUS={"Del'lynar Songwood", "Arcane Orb", "Alternate soak teams. Swap tanks after every Orb.", "The tank steps back. At least three teammates intercept between boss and tank. Avoid repeat hits during the 30s debuff.", "Inexorable Advance", "Start near center and cross to the safe side.", "Leave a lane open so the push cannot trap you at the wall.", "Arcane Cascade", "Move off the images as soon as they blink in.", "Drag the boss clear and return after the area damage ends.", "Swap after each Orb and bring your own team to soak.", "Soak with your team. Back off images until the tank moves the boss.", "Keep the crossing lane clear. Use a defensive for Runic Tempest.", "Top the next soak team and spot heal Runic Tempest."},
+}
+FLT.RaidTankBrief["Del'lynar Songwood"] = {icons={1, 1, 3},
+  zhCN={"双坦轮换 · 每球一换", "两坦各带一组，先定第一组。", "当前坦后退拉开直线，让本组至少三人在球到达坦克前拦截。", "宝珠伤害结算后副坦嘲讽。", "下一颗由接手坦和他的组分摊，上一组退出。", "镜像落地就把首领带开。", "推进前回中场，穿场后重新确认下一组。"},
+  zhTW={"雙坦輪換 · 每球一換", "兩坦各帶一組，先定第一組。", "當前坦後退拉開直線，讓本組至少三人在球到達坦克前攔截。", "寶珠傷害結算後副坦嘲諷。", "下一顆由接手坦和他的組分攤，上一組退出。", "映象落地就把首領帶開。", "推進前回中場，穿場後重新確認下一組。"},
+  enUS={"Two tanks · swap every Orb", "Assign a team to each tank and call the first soak.", "Step back so at least three assigned players intercept the Orb before it reaches you.", "Taunt after Orb damage lands.", "The new tank and team take the next Orb. Never soak twice in a row.", "Move the boss away from blinking images.", "Reset near center for Advance and call the next team after crossing."},
+}
+
+-- https://www.method.gg/wow-forever/raids/the-barrow-deeps/ravus-and-darlissa
+FLT.RaidTactics["barrow:Ravus and Darlissa"] = {source="Method", reviewed="2026-12-18", preview=false, ids={1309016, 1292375, 1292406}, shapes={"dual", "split", "kite"}, order={1, 2, 2, 1},
+  zhCN={"拉弗斯与达莉莎", "疯狂之爱", "一坦一只，分别拉到房间两端。", "两边各留治疗。首领靠近会强化，躲地面效果也要保持间距。", "原始吸引", "先晕或减速被控队友，打到半血立刻停手。", "两只首领各控制一名远处的非坦克玩家。让他走到首领身边就会死亡。", "爆裂终曲", "点名去边缘放圈，躲开地面残留的电圈。", "沿墙紧挨旧圈放，给中间留出救人的路线。", "各守一端，重击前开减伤，别追被控玩家。", "站在首领外侧，优先控制身边被魅惑的人。", "两边都要有人能转火，先救离首领最近的队友。", "每侧盯一坦，新星前抬团血，解控后迅速补血。"},
+  zhTW={"拉弗斯與達莉莎", "瘋狂之愛", "一坦一隻，分別拉到房間兩端。", "兩邊各留治療。首領靠近會強化，躲地面效果也要保持間距。", "原始吸引", "先暈或減速被控隊友，打到半血立刻停手。", "兩隻首領各控制一名遠處的非坦克玩家。讓他走到首領身邊就會死亡。", "爆裂終曲", "點名去邊緣放圈，躲開地面殘留的電圈。", "沿牆緊挨舊圈放，給中間留出救人的路線。", "各守一端，重擊前開減傷，別追被控玩家。", "站在首領外側，優先控制身邊被魅惑的人。", "兩邊都要有人能轉火，先救離首領最近的隊友。", "每側盯一坦，新星前抬團血，解控後迅速補血。"},
+  enUS={"Ravus and Darlissa", "Love Crazed", "One tank per boss. Hold opposite ends of the room.", "Keep a healer on each side. Never bring the bosses together while dodging pools.", "Primal Attraction", "Stun or slow controlled allies and stop damage at half health.", "Each boss charms a distant non-tank. Reaching the boss kills the player and empowers the boss.", "Out With a Bang", "Drop pools at the edge and step clear.", "Place them beside older pools to keep the rescue lane open.", "Hold your end and use mitigation for Ravish. Do not chase charmed players.", "Stand on the outside and stun nearby charmed allies.", "Cover both lanes and rescue whoever is nearest a boss first.", "Cover one tank each. Top up before Nova and heal allies after charm breaks."},
+}
+FLT.RaidTankBrief["Ravus and Darlissa"] = {icons={1, 2, 3},
+  zhCN={"双坦分拉 · 各守一端", "一人拉一只，先约好各自的墙边。", "近战站在外侧，给对面首领点名的人留足行走距离。", "保持分拉，救人时也别把首领拉到一起。", "被控者靠近时帮忙晕住，交给输出打到半血解除。", "重击前轮流用自己的减伤。", "躲地面残留时沿同侧墙移动，别往另一坦靠。"},
+  zhTW={"雙坦分拉 · 各守一端", "一人拉一隻，先約好各自的牆邊。", "近戰站在外側，給對面首領點名的人留足行走距離。", "保持分拉，救人時也別把首領拉到一起。", "被控者靠近時幫忙暈住，交給輸出打到半血解除。", "重擊前輪流用自己的減傷。", "躲地面殘留時沿同側牆移動，別往另一坦靠。"},
+  enUS={"Two tanks · hold opposite ends", "Assign one boss and one wall per tank.", "Keep melee behind their boss on the outside to lengthen the charm path.", "Keep both bosses apart during rescues.", "Stun a charmed player approaching you while DPS breaks the charm at half health.", "Use defensives before Ravish.", "Shift along your own wall when pools force movement."},
+}
+
+-- https://www.method.gg/wow-forever/raids/the-barrow-deeps/sonya-darkhallow
+FLT.RaidTactics["barrow:Sonya Darkhallow"] = {source="Method", reviewed="2026-12-18", preview=false, ids={1292387, 1305053, 1285610}, shapes={"swap", "kite", "dual"}, order={1, 3, 2, 1},
+  zhCN={"索妮娅·暗谷", "暗影打击", "当前坦背靠墙吃踢，暗影打击命中后换坦。", "踢击紧接暗影打击，接手坦等伤害结算。乌鸦光束点名沿空地跑，别扫人群。", "暗影弹幕", "转阶段外圈集合，首领闪现就一起移动。", "血量降到75%、50%、25%时转阶段。每轮弹幕后避开暗影池，在下一处空地集合。", "复仇化身", "末阶段副坦接化身，输出优先击杀。", "化身存活时两坦在暗影打击后互换目标。击败索妮娅后先别复活她，复活会开启隐藏战。", "背靠墙防击退，打击后换坦，末阶段各拉一只。", "躲完弹幕回集合点，化身出现等接稳再转火。", "光束点名向外带，别横穿队伍。化身优先。", "踢击后预读坦克，弹幕移动时用瞬发，末阶段分看两坦。"},
+  zhTW={"索妮婭·暗谷", "暗影打擊", "當前坦背靠牆吃踢，暗影打擊命中後換坦。", "踢擊緊接暗影打擊，接手坦等傷害結算。烏鴉光束點名沿空地跑，別掃人群。", "暗影彈幕", "轉階段外圈集合，首領閃現就一起移動。", "血量降到75%、50%、25%時轉階段。每輪彈幕後避開暗影池，在下一處空地集合。", "復仇化身", "末階段副坦接化身，輸出優先擊殺。", "化身存活時兩坦在暗影打擊後互換目標。擊敗索妮婭後先別復活她，復活會開啟隱藏戰。", "背靠牆防擊退，打擊後換坦，末階段各拉一隻。", "躲完彈幕回集合點，化身出現等接穩再轉火。", "光束點名向外帶，別橫穿隊伍。化身優先。", "踢擊後預讀坦克，彈幕移動時用瞬發，末階段分看兩坦。"},
+  enUS={"Sonya Darkhallow", "Shadow Strike", "Back to the wall for Kick. Swap after Shadow Strike hits.", "Wait for the follow-up strike. Kite raven beams through empty space away from allies.", "Shadow Barrage", "Stack on the outer ring and move together on Blink.", "Intermissions occur at 75%, 50% and 25%. Regroup beyond each new shadow pool.", "Avatar of Vengeance", "Off-tank picks up the Avatar. Kill it first.", "Swap both targets after Strike while the Avatar lives. Resurrecting Sonya after the kill starts the secret fight.", "Tank against a wall and swap after Strike. Split targets in the last phase.", "Regroup after Barrage and switch to the Avatar once secured.", "Kite beams away from the stack and burn the Avatar first.", "Precast after Kick, use instants on the move and cover both tanks at the end."},
+}
+FLT.RaidTankBrief["Sonya Darkhallow"] = {icons={1, 2, 3},
+  zhCN={"双坦轮换 · 末段互换", "主坦背靠墙，副坦站到能立即接手的位置。", "击退后别追着坦克跑，等紧接的暗影打击结算。", "每次暗影打击命中后另一坦嘲讽。", "转阶段一起走外圈，闪现就移动，弹幕结束重新集合。", "最后一轮转阶段后副坦接化身。", "化身还在时，打击后两坦同时互嘲目标。化身死后恢复常规换坦。"},
+  zhTW={"雙坦輪換 · 末段互換", "主坦背靠牆，副坦站到能立即接手的位置。", "擊退後別追著坦克跑，等緊接的暗影打擊結算。", "每次暗影打擊命中後另一坦嘲諷。", "轉階段一起走外圈，閃現就移動，彈幕結束重新集合。", "最後一輪轉階段後副坦接化身。", "化身還在時，打擊後兩坦同時互嘲目標。化身死後恢復常規換坦。"},
+  enUS={"Swap on Strike · trade targets late", "Tank against a wall with the other tank in taunt range.", "Expect a strike immediately after the knockback.", "Taunt after Shadow Strike lands.", "Move together along the edge on Blink. Regroup after each Barrage.", "Off-tank takes the Avatar after the last intermission.", "Trade both targets after Strike until the Avatar dies. Then resume normal swaps."},
+}
+
+-- https://www.icy-veins.com/wow-forever/umbrinoth-boss-guide
+-- https://www.hotspawn.com/world-of-warcraft/news/barrow-deeps-secret-boss-umbrinoth-wow-forever
+FLT.RaidTactics["barrow:Umbrinoth"] = {source="Icy Veins / Hotspawn", reviewed="2026-12-18", preview=false, ids={1295687, 1295704, 1295767}, shapes={"soak", "spread", "kite"}, order={1, 2, 3, 2},
+  zhCN={"乌姆布里诺斯", "地狱斩击", "正面集合分摊，别让坦克单吃。", "隐藏战由复活索妮娅触发，先标集合点再复活。每次命中都会提高后续斩击伤害，提前安排减伤。", "末日印记", "点名离队超过3码，确认周围无人立即驱散，限时10秒。", "过期会直接死亡，驱散会炸伤身边队友。指定一名驱散和一名替补，别在人群里群驱。", "混乱印记", "沿外圈放火，远离集合点，留意地狱火。", "印记结束时注意落点。躲开混乱之雨，虚空裂隙开启后及时处理小鬼。", "主坦固定朝向，副坦注意小鬼和地狱火，分摊前报减伤。", "站正面参与分摊，末日点名走侧面，驱散后归队。", "火放外圈，优先清小鬼，避开火雨后回分摊点。", "末日先确认距离再驱散，绝不能过期。斩击前抬满分摊组。"},
+  zhTW={"烏姆布里諾斯", "地獄斬擊", "正面集合分攤，別讓坦克單吃。", "隱藏戰由復活索妮婭觸發，先標集合點再復活。每次命中都會提高後續斬擊傷害，提前安排減傷。", "末日印記", "點名離隊超過3碼，確認周圍無人立即驅散，限時10秒。", "過期會直接死亡，驅散會炸傷身邊隊友。指定一名驅散和一名替補，別在人群裡群驅。", "混亂印記", "沿外圈放火，遠離集合點，留意地獄火。", "印記結束時注意落點。躲開混亂之雨，虛空裂隙開啟後及時處理小鬼。", "主坦固定朝向，副坦注意小鬼和地獄火，分攤前報減傷。", "站正面參與分攤，末日點名走側面，驅散後歸隊。", "火放外圈，優先清小鬼，避開火雨後回分攤點。", "末日先確認距離再驅散，絕不能過期。斬擊前抬滿分攤組。"},
+  enUS={"Umbrinoth", "Infernal Slash", "Stack in front to share Slash. Never leave the tank alone.", "Regroup before resurrecting Sonya to summon this optional boss. Each hit increases later Slash damage. Plan cooldowns.", "Mark of Doom", "Move beyond 3 yards from allies. Dispel once clear, within 10 seconds.", "Expiry kills the target. Dispelling blasts nearby allies. Assign a dispeller and backup. Avoid mass dispels in the stack.", "Mark of Chaos", "Trail fire along the edge and watch for an Infernal.", "Keep the drop clear of the group. Dodge Rain of Chaos and kill imps from Nether Tear.", "Face the soak team. Off-tank watches adds. Call defensives before Slash.", "Share the frontal. Take Doom out sideways and return after the dispel.", "Trail fire outside, kill imps and regroup after Rain.", "Dispel Doom once isolated, before expiry. Top the soak team before Slash."},
+}
+FLT.RaidTankBrief["Umbrinoth"] = {icons={1, 1, 3},
+  zhCN={"正面分摊 · 副坦照看增援", "集合好再复活索妮娅，主坦让首领面向分摊点。", "先分好末日离队方向和混乱放火路线，保持两条路线分开。", "斩击靠分摊，换坦无法替代分摊。", "注意分摊组的易伤和人数，缺人时提前开减伤并提醒治疗。", "副坦看传送门和场边地狱火。", "小怪靠近治疗时优先接住。主坦别转头追小怪，火雨后重新对准集合点。"},
+  zhTW={"正面分攤 · 副坦照看增援", "集合好再復活索妮婭，主坦讓首領面向分攤點。", "先分好末日離隊方向和混亂放火路線，保持兩條路線分開。", "斬擊靠分攤，換坦無法替代分攤。", "注意分攤組的易傷和人數，缺人時提前開減傷並提醒治療。", "副坦看傳送門和場邊地獄火。", "小怪靠近治療時優先接住。主坦別轉頭追小怪，火雨後重新對準集合點。"},
+  enUS={"Frontal soak · cover adds", "Regroup before reviving Sonya. Face the boss toward the soak marker.", "Set separate routes for Doom and Chaos before pulling.", "A taunt cannot replace the frontal soak.", "Check vulnerability and soak numbers. Call mitigation early if players are missing.", "Off-tank watches portals and Infernals.", "Pick up adds near healers. Keep the boss facing the stack and reset after Rain."},
 }

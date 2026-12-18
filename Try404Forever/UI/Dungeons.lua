@@ -60,7 +60,8 @@ local function unavailableText(q)
   if kind == "step" then
     local t = string.format(L["First: %s"], NM(a.name) or (L["Quest"].." "..tostring(a.id)))
     local detail = a.id and FLT.QUEST_PREREQ_DETAILS and FLT.QUEST_PREREQ_DETAILS[a.id]
-    if detail and detail.pickup then t = t.."\n"..string.format(L["Start: %s"], PT(noCoords(detail.pickup))) end
+    local pk = detail and ((FLT.QuestPickupFor and FLT.QuestPickupFor(detail)) or detail.pickup)
+    if pk then t = t.."\n"..string.format(L["Start: %s"], PT(noCoords(pk))) end
     return t
   end
 end
@@ -417,7 +418,15 @@ local function buildRaidGuide(root,d,boss,tidyScroll,g)
         else t:SetColorTexture(.28,.92,.85,1) end
       end
       mark(105,69,"boss")
-      if shape=="front" or shape=="flank" then
+      if shape=="intercept" then
+        mark(105,12,"target")
+        for j=1,3 do mark(105,15+j*13) end
+        for j=1,4 do mark(33,16+j*21) end
+      elseif shape=="soak" then
+        for _,v in ipairs({-1,1}) do stroke(105,69,105+v*43,10,1,.32,.18) end
+        mark(105,46,"target")
+        for j=-2,2 do mark(105+10*j,28) end
+      elseif shape=="front" or shape=="flank" then
         for _,v in ipairs({-1,1}) do
           stroke(105,69,105+v*30,12,1,.32,.18)
           if shape=="flank" then stroke(105,69,105+v*21,125,1,.32,.18) end
@@ -583,9 +592,9 @@ local function buildRaidGuide(root,d,boss,tidyScroll,g)
     source:ClearAllPoints(); source:SetPoint("TOPLEFT",0,-y-44)
     source:SetText("|cffb6aa92"..t[8].."   ·   Method (Celz)   /   Talents Forever   ·   2026-12-11|r")
     if g then
-      local src=d.key=="onyxia" and "Method" or "Talents Forever"
+      local src=g.source or (d.key=="onyxia" and "Method" or "Talents Forever")
       local status=g.preview and t[56] or t[8]
-      source:SetText("|cffd9b777"..status.."   ·   "..src.."   ·   2026-12-11|r")
+      source:SetText("|cffd9b777"..status.."   ·   "..src.."   ·   "..(g.reviewed or "2026-12-11").."|r")
     end
     child:SetHeight(y+72); sf:SetVerticalScroll(0)
   end
@@ -2243,7 +2252,7 @@ local function createDungeonPanel(parent)
           local row=dframe("Button",lchild); row:SetSize(510,34); row:SetPoint("TOPLEFT",0,ly); ly=ly-36
           cardBg(row,0.055,0.067,0.080,(j%2==0) and 0.96 or 0.88)
           local hi=makeTexture(row,"HIGHLIGHT",0.30,0.36,0.44,0.10); hi:SetPoint("TOPLEFT",1,-1); hi:SetPoint("BOTTOMRIGHT",-1,1)
-          local ic=row:CreateTexture(nil,"ARTWORK"); ic:SetSize(26,26); ic:SetPoint("LEFT",7,0); FLT.SetTex(ic, (a[3] and a[3]~="" and ("Interface\\Icons\\"..a[3])) or icon or "Interface\\Icons\\INV_Misc_QuestionMark") -- (beta7: the game shows a red "?" for the new Forever spells)
+          local ic=row:CreateTexture(nil,"ARTWORK"); ic:SetSize(26,26); ic:SetPoint("LEFT",7,0); local abilityTexture=not a[3] and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(a[1]); FLT.SetTex(ic, abilityTexture or (a[3] and a[3]~="" and ("Interface\\Icons\\"..a[3])) or icon or "Interface\\Icons\\INV_Misc_QuestionMark") -- (beta7: the game shows a red "?" for the new Forever spells)
           local nm=FLT.NewFS(row, nil,"OVERLAY","GameFontNormal"); nm:SetPoint("TOPLEFT",42,-3); nm:SetWidth(455); nm:SetJustifyH("LEFT"); nm:SetText(name or NM(a[2]))
           local ds=FLT.NewFS(row, nil,"OVERLAY","GameFontDisableSmall"); ds:SetPoint("TOPLEFT",42,-19); ds:SetWidth(455); ds:SetJustifyH("LEFT")
           if ds.SetWordWrap then ds:SetWordWrap(false) end
@@ -2847,7 +2856,11 @@ local function createDungeonPanel(parent)
           local bg=row:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints()
           local rhl=row:CreateTexture(nil,"HIGHLIGHT"); rhl:SetAllPoints(); rhl:SetColorTexture(0.55,0.36,0.10,0.10)
           local detail=step.id and FLT.QUEST_PREREQ_DETAILS and FLT.QUEST_PREREQ_DETAILS[step.id]
-          local stepLoc=FLT.QuestLoc and FLT:QuestLoc(step.id,detail and detail.pickup or (isCurrent and q.starts) or nil)
+          -- the giver of your side when several give the step (6.18.0-beta6, Discord marc8692 17.12.2026: Tabetha's Task showed
+          -- Undercity to an Alliance player; only "Chain starts at" took the side before)
+          local stepPick,stepChosen=detail and detail.pickup,false
+          if detail and FLT.QuestPickupFor then stepPick,stepChosen=FLT.QuestPickupFor(detail) end
+          local stepLoc=FLT.QuestLoc and FLT:QuestLoc((not stepChosen) and step.id or nil,stepPick or (isCurrent and q.starts) or nil)
           local nm=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlightSmall"); nm:SetPoint("LEFT",8,0); nm:SetWidth((stepLoc and 214 or 280)+DW); nm:SetJustifyH("LEFT"); nm:SetText(tostring(ci)..".  "..(NM(step.name) or (L["Quest"].." "..tostring(step.id or "?")))); ink(nm,INK.text)
           if stepLoc then
             local stepMapBtn=UI.GoldButton(row,L["Map"],54,18,ASSET_ROOT.."icon_map",11)
@@ -2869,7 +2882,7 @@ local function createDungeonPanel(parent)
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
             GameTooltip:SetText(NM(step.name) or (L["Quest"].." "..tostring(step.id or "?")),1,0.82,0.20)
             if detail then
-              if detail.pickup then GameTooltip:AddLine(string.format(L["Start: %s"],PT(noCoords(detail.pickup))),0.92,0.90,0.84,true) end
+              if stepPick then GameTooltip:AddLine(string.format(L["Start: %s"],PT(noCoords(stepPick))),0.92,0.90,0.84,true) end
               if detail.objective then GameTooltip:AddLine(NM(detail.objective),1,1,1,true) end
               if detail.turnin then GameTooltip:AddLine(string.format(L["Turn in: %s"],PT(noCoords(detail.turnin))),0.76,0.76,0.72,true) end
               if step.optional then GameTooltip:AddLine(L["Optional lead-in: not required to accept the quest."],0.62,0.60,0.56,true) end

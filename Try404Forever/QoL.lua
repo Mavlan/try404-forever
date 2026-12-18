@@ -2319,21 +2319,22 @@ local function sizeUpdate()
   local pct = math.floor(sc * 100 + 0.5)
   if pct == z.pct then return end
   z.pct, z.t, z.tip = pct, GetTime(), true
-  -- keep the top left corner where it is
+  -- keep the top left corner where it is (not for a window the game's Edit Mode places: the loot window, sizeOnly below)
   local f, old = z.f, z.f:GetScale()
   local left, top = f:GetLeft(), f:GetTop()
   f:SetScale(sc)
-  if left and top and not (inCombat() and f:IsProtected()) then
+  if left and top and not z.noMove and not (inCombat() and f:IsProtected()) then
     f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / sc, top * old / sc)
   end
   GameTooltip:SetOwner(f, "ANCHOR_CURSOR"); GameTooltip:SetText(pct .. " %", 1, 0.82, 0); GameTooltip:Show()
 end
-local function sizeStart(f, name)
+local function sizeStart(f, name, noMove)
   if inCombat() and f:IsProtected() then return end
   local x, y = GetCursorPosition()
-  sizer = { f = f, name = name, x = x, y = y, s = f:GetScale() or 1 }
+  sizer = { f = f, name = name, x = x, y = y, s = f:GetScale() or 1, noMove = noMove }
   sizerFrame:SetScript("OnUpdate", sizeUpdate)
 end
+QoL._sizerUpdate = sizeUpdate -- (tests)
 sizeStop = function()
   local z = sizer
   if not z then return end
@@ -2342,7 +2343,7 @@ sizeStop = function()
   if z.pct then -- it was dragged: remember the size (and the place, when windows are moved too)
     local sc = z.f:GetScale()
     scales()[z.name] = (math.abs(sc - 1) > 0.001) and sc or nil
-    if QoL.Get("moveWindows") then
+    if QoL.Get("moveWindows") and not z.noMove then
       local left, top = z.f:GetLeft(), z.f:GetTop()
       if left and top then positions()[z.name] = { math.floor(left + 0.5), math.floor(top + 0.5) } end
     end
@@ -2453,11 +2454,24 @@ local function makeMovable(name)
   -- set up a moment after its addon loaded (ADDON_LOADED below): the window may already be open
   if f:IsShown() then applyScale(f, name); applyPos(f, name) end
 end
+-- the loot window: its SIZE only (6.18.0-beta10, Discord iis4insomnia 13.12.2026 "Loot Window unable to be re-scaled", user 18.12.: "ja"):
+-- the game's Edit Mode places it but cannot scale it. Ctrl + right mouse button drag like the other windows; its place is never ours
+function QoL.SizeOnly(name) -- (a table field: the file is at 200 locals)
+  local f = _G[name]
+  if type(f) ~= "table" or f.ofaSizeOnly or not f.HookScript or (f.IsForbidden and f:IsForbidden()) then return end
+  f.ofaSizeOnly = true
+  f:HookScript("OnMouseDown", function(_, button)
+    if button == "RightButton" and QoL.Get("resizeWindows") and IsControlKeyDown and IsControlKeyDown() then sizeStart(f, name, true) end
+  end)
+  f:HookScript("OnMouseUp", function(_, button) if button == "RightButton" then sizeStop() end end)
+  f:HookScript("OnShow", function(self) applyScale(self, name) end)
+  if f:IsShown() then applyScale(f, name) end
+end
 local function setupMovable()
   if not QoL.Get("moveWindows") and not QoL.Get("resizeWindows") then return end
   for _, name in ipairs(MOVABLE) do makeMovable(name) end
-  positions().LootFrame = nil -- no longer ours (6.12.0-beta11): the place and size saved for the loot window are dropped
-  local sc = db() and db().windowScale; if sc then sc.LootFrame = nil end
+  QoL.SizeOnly("LootFrame")
+  positions().LootFrame = nil -- no longer ours (6.12.0-beta11): the place saved for the loot window is dropped (its size is ours again)
   -- the game lines up its windows (UIParent panels) again whenever one opens: our places again after that
   if type(UpdateUIPanelPositions) == "function" and not QoL._panelHook then
     QoL._panelHook = true

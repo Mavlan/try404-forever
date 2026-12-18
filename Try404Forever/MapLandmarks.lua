@@ -536,9 +536,10 @@ local function dockTick()
   local f = dockWindow()
   f.entry = e
   f.title:SetText(L[KIND_LABEL[e.kind]])
-  local n = 0
+  local n, worst = 0, nil
   for _, d in ipairs(e.dest) do
-    local state, secs = FLT.TransportTime(e.mapID, d)
+    local state, secs, q = FLT.TransportTime(e.mapID, d)
+    if q and (not worst or q > worst) then worst = q end
     n = n + 1
     local to = dockLine(f, n); to:SetText(string.format(L["To %s"], FLT.PlaceText and FLT.PlaceText(d) or d)); to:SetTextColor(FLT.TextC(1, 1, 1)); to:Show()
     if state then
@@ -548,6 +549,12 @@ local function dockTick()
       if state == "dock" then tl:SetTextColor(0.45, 1, 0.45) else tl:SetTextColor(0.75, 0.75, 0.75) end
       tl:Show()
     end
+  end
+  -- a loop known only roughly (the Zephras Isle airships: 25 s; 6.18.0-beta10, Discord mrdgrim 18.12.2026 "zepplin timer is off"): say
+  -- so here too, like the map tooltip
+  if worst and worst >= 10 then
+    n = n + 1
+    local ql = dockLine(f, n); ql:SetText(string.format(L["Estimated times, up to about %d s off."], worst)); ql:SetTextColor(0.6, 0.6, 0.6); ql:Show()
   end
   for i = n + 1, #f.lines do f.lines[i]:Hide() end
   f:SetHeight(36 + n * 17)

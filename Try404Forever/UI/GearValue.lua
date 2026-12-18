@@ -1565,10 +1565,13 @@ end
 function GV.InSet(link)
   if Who.Data and Who.Data() then return false end
   if not inSet then
-    inSet = {}
+    -- (6.18.0-beta1, Discord refaim_vl 16.12.2026 "attempt to perform indexed assignment on upvalue 'inSet'": GV.Sets() can tidy the
+    -- sets and so reset inSet while it is built - built in a local and kept at the end, like SetPairs)
+    local t = {}
     for _, set in ipairs(GV.Sets()) do
-      for _, l in pairs(set.items or EMPTY) do local sig = l and itemSig(l); if sig then inSet[sig] = true end end
+      for _, l in pairs(set.items or EMPTY) do local sig = l and itemSig(l); if sig then t[sig] = true end end
     end
+    inSet = t
   end
   if next(inSet) == nil then return false end
   local sig = itemSig(link)
