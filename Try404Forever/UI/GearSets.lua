@@ -164,6 +164,13 @@ function UI.CreateGearSetView(body)
   end
   local model = CreateFrame("DressUpModel", nil, doll)
   model:SetPoint("TOPLEFT", 58, -52); model:SetPoint("BOTTOMRIGHT", -58, 60)
+  -- Gear Score and average item level of the set shown (without a set: of what you wear), bottom right (6.19.0-beta5, QoL "gearScore")
+  local gsLabel = FLT.GearScore and FLT.GearScore.Label(doll, function()
+    if not draft then return FLT.GearScore.Player() end
+    local _, class = UnitClass("player")
+    return FLT.GearScore.Of(function(slot) return draft.items[slot] end, class)
+  end)
+  if gsLabel then gsLabel:SetPoint("BOTTOMRIGHT", -12, 27) end -- (right of the weapon slots, on their height)
   local zoom, modelFor = 0, nil
   -- the model wears the chosen set; reloaded only when the set or its items change (a reload on every redraw flickers)
   local function loadModel(force)
@@ -600,6 +607,7 @@ function UI.CreateGearSetView(body)
     quick:SetShown(#sets > 0 and FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gearSetQuick") and true or false)
     -- the character
     refreshHead()
+    if gsLabel then gsLabel.Refresh() end
     note:SetText(string.format(L["You can change your gear on the info bar or with this macro: %s"], "/try404 set " .. (selected and tostring(selected.name) or "\"setname\"")))
     local hints = draft and GV.SetHints and GV.SetHints(draft)
     for _, b in ipairs(slotButtons) do

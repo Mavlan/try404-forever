@@ -164,6 +164,8 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             level = 60,
             id = 96246,
             name = "Blackmaw Pouches",
+            repeatable = true, -- (6.19.0-beta2, Discord pro3dx: counted as never done)
+            objective = "Recover 5 Blackmaw Pouches in Blackmaw Hold for Ekkal in Azshara. Repeatable.",
             requires = 55,
             faction = "Both",
             pickup = "Ekkal, Azshara (42.0, 38.9)",
@@ -171,6 +173,20 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             rewardItems = {
             },
             rewardSummary = "+100 Timbermaw Hold",
+        },
+        {
+            level = 55,
+            id = 92067,
+            name = "Feeding Time!",
+            repeatable = true,
+            objective = "Feed Fel-Tainted Flesh to the Flesh-Eating Lasher. Repeatable.",
+            turnin = "Flesh-Eating Lasher, inside Blackmaw Hold",
+            pickup = "Flesh-Eating Lasher, inside Blackmaw Hold",
+            requires = 45,
+            faction = "Both",
+            rewardItems = {
+                {249900, "Regurgitated Seed Pod", 1},
+            },
         },
     },
     bosses = {

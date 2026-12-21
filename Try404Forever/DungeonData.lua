@@ -115,6 +115,7 @@ local function convertQuest(q)
     noteItem=q.noteItem and itemRec(q.noteItem) or nil,
     liveXPFallback=q.liveXPFallback,
     inside=q.inside, -- the chain step done in the dungeon when this quest is only the turn-in (6.2.14)
+    repeatable=q.repeatable, -- the game never flags it as done: done once we saw it turned in (6.19.0-beta2, UI/DungeonHelpers.lua)
   }
 end
 

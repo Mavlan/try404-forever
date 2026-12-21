@@ -5,7 +5,7 @@ FLT.Str = FLT.Str or function(v) if type(v) ~= "string" or (issecretvalue and is
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
 
 -- Gear Planner "Value" (5.6.3): sum of the item's stats x the stat weights of the active spec (the talent tree
--- with the most points; user 16.10.: standard specs only, no choice yet). Weights: Data/GearWeights.lua (Geared Forever 1.5 + optional Try404 presets): level 60 = the raid profile, below 60 = the spec's leveling curve at the player's level,
+-- with the most points; user 16.10.: standard specs only, no choice yet). Weights: Data/GearWeights.lua (Geared Forever 1.6.1 + optional Try404 presets): level 60 = the raid profile, below 60 = the spec's leveling curve at the player's level,
 -- no talents = the class's general leveling curve. Ratings are turned into % first (GEAR_RATING).
 -- Compared with what is worn: rings / trinkets with the weaker one, two-handers with main + off hand; the % is of
 -- the whole gear's Value (6.2.5).

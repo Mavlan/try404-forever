@@ -823,6 +823,7 @@ function UI.CreateRecipeBrowser(parent)
   -- Crafting List / Craft buttons stacked right of Skill / Use / Learned from (5.7.3, user 24.10.; UI/CraftList.lua).
   -- Anchored once, it scrolls with the detail.
   local recipeBar = FLT.CraftList and FLT.CraftList.RecipeBar(rchild)
+  local costMark -- the "New" mark beside "To craft" in the details (6.19.0-beta10; one frame, moved to the row)
   if recipeBar then recipeBar:SetPoint("TOPRIGHT", rchild, "TOPRIGHT", -32, -100); recipeBar:Hide() end
   UI.AutoHideScrollBar(rsf)
 
@@ -1069,9 +1070,10 @@ function UI.CreateRecipeBrowser(parent)
       local h = dtext("GameFontNormalSmall", nil, box); h:SetPoint("TOPLEFT", 12, by); h:SetText(label); h:SetTextColor(FLT.TextC(unpack(GOLD)))
       local b = dtext("GameFontHighlightSmall", textW, box); b:SetPoint("TOPLEFT", 104, by); b:SetText(text)
       by = by - math.max(18, (b:GetStringHeight() or 14) + 6)
-      return b
+      return h, b
     end
     local function c(col, v) local k = DIFF[col]; return string.format("|cff%02x%02x%02x%s|r", math.floor(k[1] * 255), math.floor(k[2] * 255), math.floor(k[3] * 255), tostring(v)) end
+    if costMark then costMark:Hide() end
     y = section(L["Details"], y, function(b, y1) box, by = b, y1
     line(L["Skill"], (r.req and (string.format(L["learn at %s"], r.req) .. "   ") or ((not r.ri and not r.fav and not r.start) and "|cff9d9d9d" .. L["learn level: visit a trainer"] .. "|r   " or "")) .. c("yellow", r.y) .. "  " .. c("green", r.g) .. "  " .. c("gray", r.gr))
     do -- chance of a skill-up at your skill (yellow / green only)
@@ -1102,8 +1104,25 @@ function UI.CreateRecipeBrowser(parent)
       recipeSourceSuffix = "\n" .. (#how > 0 and table.concat(how, "  +  ") or "|cff9d9d9d" .. L["Source not known yet"] .. "|r")
       learn = recipeItemName(r) .. recipeSourceSuffix
     else learn = L["Profession trainer"] end
-    local learnText = line(L["Learned from"], learn)
+    local _, learnText = line(L["Learned from"], learn)
     if r.ri and recipeSourceSuffix then watchItem(r.ri, function() learnText:SetText(recipeItemName(r) .. recipeSourceSuffix) end) end
+    -- what one craft costs and brings (6.19.0-beta10, user 20.12.2026: like Auctionator's "To Craft" / "Profit"); only with the prices
+    -- of Auctionator or TSM, the numbers of the Profit page (SU.RecipeMoney)
+    do
+      local SU = FLT.SkillUp
+      local cost, sale
+      if SU and SU.RecipeMoney then cost, sale = SU.RecipeMoney(prof, r) end
+      local function coins(v) return FLT.QoL and FLT.QoL.Money and FLT.QoL.Money(math.floor(v + 0.5)) or tostring(math.floor(v + 0.5)) end
+      if cost then
+        local h = line(L["To craft"], coins(cost))
+        if not costMark and UI.NewMark then costMark = UI.NewMark(box, string.format(L["New in OneForAll %s."], "6.19.0")) end
+        if costMark then costMark:SetParent(box); costMark:ClearAllPoints(); costMark:SetPoint("LEFT", h, "RIGHT", 3, 0); costMark:Show() end
+        if sale then
+          local profit = sale - cost
+          line(L["Profit"], (profit < 0 and "|cffff6060-" or "|cff59ff73+") .. coins(math.abs(profit)) .. "|r")
+        end
+      end
+    end
     -- the Crafting List / Craft stack (anchored in rchild at y -100) must fit into the box
     if recipeBar and recipeBar:IsShown() then by = math.min(by, -30 - recipeBar:UsedHeight()) end
     return by + 4 end)

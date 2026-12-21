@@ -51,11 +51,31 @@ local function readLog()
     end
   end
 end
+-- the repeatable quests of our dungeons (q.repeatable, Data/Dungeons), built once
+local repeatIDs
+function FLT.IsRepeatableDungeonQuest(id)
+  if not repeatIDs then
+    repeatIDs = {}
+    for _, d in pairs(FLT.DUNGEONS or {}) do
+      for _, q in ipairs(type(d) == "table" and d.quests or {}) do if q.repeatable and q.id then repeatIDs[q.id] = true end end
+    end
+  end
+  return repeatIDs[id] or false
+end
 if CreateFrame then
   local ev = CreateFrame("Frame")
   if ev.RegisterEvent then
     for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do ev:RegisterEvent(e) end
-    ev:SetScript("OnEvent", function() logT = nil end)
+    ev:SetScript("OnEvent", function(_, event, qid)
+      logT = nil
+      -- a repeatable dungeon quest turned in (6.19.0-beta2, Discord pro3dx 18.12.2026: Blackmaw Pouches / Feeding Time! stayed open, the
+      -- dungeon at 8/10): the game never flags it as completed, so it is noted per character (OneForAllCharDB.repeatDone)
+      if event == "QUEST_TURNED_IN" and qid and FLT.IsRepeatableDungeonQuest and FLT.IsRepeatableDungeonQuest(qid)
+        and type(OneForAllCharDB) == "table" then
+        OneForAllCharDB.repeatDone = OneForAllCharDB.repeatDone or {}
+        OneForAllCharDB.repeatDone[qid] = true
+      end
+    end)
   end
 end
 
@@ -190,6 +210,8 @@ local function getDungeonQuestStatus(d, q)
   if not dungeonQuestEligible(q) or q.notInForever then return "unavailable" end
 
   if q.id and FLT.IsQuestDone and FLT:IsQuestDone(q.id) then return "completed" end
+  if q.repeatable and q.id and type(OneForAllCharDB) == "table" and type(OneForAllCharDB.repeatDone) == "table"
+    and OneForAllCharDB.repeatDone[q.id] then return "completed" end
   if missed(q) then return "missed" end
   -- Working on an earlier step of this quest's chain: "chain" (6.2.2, user 08.11.: teal text, the quest itself in the
   -- log = green text)

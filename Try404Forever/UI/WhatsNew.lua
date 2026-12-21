@@ -18,13 +18,17 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.12 (user 19.11.): Guild Games with special thanks to Gaelda, Ritter Roulade and Deaders, and "Smaller changes"
 -- (Skill-Up changes, low level quests, walking routes) - shown automatically once.
 -- 6.2.13 (user 21.11.): BiS List, Cheap Upgrades with the Cheap Upgrade Scan, the new stat weights - shown automatically once.
-local NEWS_ID = "6.18.0.1"
+local NEWS_ID = "6.19.1.1"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
+  { icon="Interface\\Icons\\INV_Chest_Plate16", title=N"Gear Score", lines={N"See GS and average item level on your character, in the Gear Planner and in Gear Sets. Toggle GS under Tools > Gear Value."} },
+  { icon="Interface\\Icons\\INV_Misc_Book_09", title=N"Recipes: cost and profit", lines={N"Recipe details now show material costs and estimated profit using Auctionator or TSM prices."} },
+  { icon="Interface\\Icons\\Ability_Hunter_BeastTaming", title=N"Hunter Pets: Current Zone", lines={N"Find nearby beasts that teach new ability ranks. Filter by level and open their locations on the map."} },
+
   { icon="Interface\\Icons\\INV_Misc_Bag_10", title=N"Raid loot and BiS", lines={N"Updated Barrow Deeps and Hyjal Summit loot and T1 recommendations for every spec."} },
   { icon="Interface\\Icons\\INV_Misc_Head_Dragon_Black", title=N"Raid boss strategies", tab="dungeons", raidKey="barrow", button=N"Open Barrow Deeps", lines={N"Open Bosses & Loot and click Strategy beside a boss in Barrow Deeps, Hyjal Summit or Onyxia's Lair."} },
   { icon="Interface\\Icons\\INV_Misc_Map_01", title=N"23 raid guides", lines={N"Switch positioning diagrams and read tips for tanks, melee, ranged and healers. Tank notes explain assignments and swaps.",N"Barrow Deeps now has full guides for bosses six through nine. Resurrect Sonya only when ready to pull the hidden boss."} },

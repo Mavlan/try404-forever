@@ -303,6 +303,10 @@ local lastTransmute
 -- FLT.CRAFT_COOLDOWN: read from the item's cooldown while the character has it, noted under the spell it casts (the spell's
 -- name is the item's) - alert, bar, Characters and the choice of tracked cooldowns then work as for a transmute.
 local ITEM_CD = { [19566] = 15846 }
+-- Spells with a long cooldown that are no recipe (6.19.0-beta1, Discord #suggestions proknah 05.12.2026 "Dedicated study cooldown in
+-- profession cooldowns", 7 votes, user 18.12.2026 "Okokok"): Dedicated Study (1225469), the Legacy perk that raises the lowest tradeskill
+-- by 1 (or gives Elemental Essences at 300), 23 hours - read like a recipe's cooldown while the character knows it
+local SPELL_CD = { [1225469] = true }
 -- The item's cooldown, read from the SLOT it lies in (6.11.0-beta5, user 06.12.2026 16:08: the Salt Shaker in the bank showed
 -- "Ready" with 2 days 8 hours left - GetItemCooldown(itemID) answers 0 for an item that is not in the bags): bags, and the bank
 -- while it is open. -> start, dur; nil when the item is in no slot we can read (bank closed): what was noted stays then.
@@ -326,7 +330,7 @@ local function noteCooldowns()
   if not (d and key and FLT.CRAFT_COOLDOWN) then return end
   local mine, unreadable, now, up = {}, {}, time(), GetTime and GetTime() or 0
   local tmKnown, tmCount = nil, 0
-  for spell in pairs(FLT.CRAFT_COOLDOWN) do
+  local function read(spell)
     if IsPlayerSpell and call(IsPlayerSpell, spell) then
       local start, dur = call(GetSpellCooldown, spell)
       if C_Spell and C_Spell.GetSpellCooldown and (not readableCooldownNumber(start) or not readableCooldownNumber(dur)) then
@@ -345,6 +349,9 @@ local function noteCooldowns()
         unreadable[g] = true
       end
     end
+  end
+  for _, t in ipairs({ FLT.CRAFT_COOLDOWN, SPELL_CD }) do
+    for spell in pairs(t) do if read(spell) == "secret" then return end end
   end
   for spell, item in pairs(ITEM_CD) do
     local count = call((C_Item and C_Item.GetItemCount) or GetItemCount, item, true)
@@ -388,7 +395,7 @@ do
     if event == "PLAYER_LOGIN" then if C_Timer then C_Timer.After(5, noteCooldowns) end return end
     if issecretvalue and issecretvalue(spell) then return end
     if event == "BANKFRAME_OPENED" then if C_Timer then C_Timer.After(0.5, function() noteCooldowns(); if IB.Refresh then IB.Refresh() end end) end return end
-    if FLT.CRAFT_COOLDOWN and (FLT.CRAFT_COOLDOWN[spell] or ITEM_CD[spell]) and C_Timer then
+    if FLT.CRAFT_COOLDOWN and (FLT.CRAFT_COOLDOWN[spell] or ITEM_CD[spell] or SPELL_CD[spell]) and C_Timer then
       if TRANSMUTE[spell] then lastTransmute = spell end
       C_Timer.After(1, noteCooldowns)
     end

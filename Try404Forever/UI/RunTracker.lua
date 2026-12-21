@@ -93,6 +93,30 @@ local function learnedNames()
   OneForAllDB.bossNames = type(OneForAllDB.bossNames) == "table" and OneForAllDB.bossNames or {}
   return OneForAllDB.bossNames
 end
+-- the boss's name in the client's language for /targetexact (6.19.0-beta2, Discord _narako_ 18.12.2026: on a ptBR client "Snowtalon"
+-- was searched while the game calls it "Garra-de-neve" - our translations miss many bosses): the name the game showed us before
+-- (learnedNames), else the game's creature cache read through a unit tooltip of the NPC ID, else our own (translated) name
+local cacheName = {}
+local function clientName(b)
+  local npc = b.npcID
+  local n = npc and learnedNames()[npc]
+  if type(n) == "string" and n ~= "" then return n end
+  if npc and cacheName[npc] == nil then
+    cacheName[npc] = false
+    local TI = C_TooltipInfo
+    if TI and TI.GetHyperlink then
+      local ok, data = pcall(TI.GetHyperlink, "unit:Creature-0-0-0-0-" .. npc .. "-0000000000")
+      local line = ok and type(data) == "table" and type(data.lines) == "table" and data.lines[1]
+      -- the secret check FIRST: inside an instance the line's text is a secret string, and comparing it (t ~= "") raised an
+      -- error on every boss without a learned name (6.19.1, user 20.12.2026, Sunken Temple) - then our own name is used
+      local t = type(line) == "table" and line.leftText
+      if type(t) == "string" and not (issecretvalue and issecretvalue(t)) and t ~= "" then cacheName[npc] = t end
+    end
+  end
+  if npc and cacheName[npc] then return cacheName[npc] end
+  return FLT.Name and FLT.Name(b.name) or b.name
+end
+RT._clientName = clientName -- (tests)
 local function buildNames(d)
   wipe(names); wipe(npcs); wipe(onlyDrop)
   local known, drops = learnedNames(), {}
@@ -1011,7 +1035,16 @@ local function showLoot(btn)
   -- only as wide as its items (6.13.0-beta9, user 09.12.2026: "nur so ... breit wie der loot")
   local cols = math.min(n, PERROW)
   lootPop:SetSize(12 + cols * SLOT + (cols - 1) * (STEP - SLOT), h)
-  lootPop:ClearAllPoints(); lootPop:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, 0)
+  -- on the side with room (6.19.0-beta2, Discord konungr1372 18.12.2026: with the tracker at the right edge the loot ran off the
+  -- screen): it opens to the left / above the boss when it would leave the screen, and stays clamped to it
+  local s, us = lootPop:GetEffectiveScale() or 1, UIParent:GetEffectiveScale() or 1
+  local bs = btn.GetEffectiveScale and btn:GetEffectiveScale() or 1
+  local bl, bb = (btn.GetLeft and btn:GetLeft() or 0) * bs, (btn.GetBottom and btn:GetBottom() or 0) * bs
+  local right = bl + lootPop:GetWidth() * s > (UIParent:GetRight() or 0) * us
+  local up = bb - h * s < 0
+  lootPop:ClearAllPoints()
+  lootPop:SetPoint((up and "BOTTOM" or "TOP") .. (right and "RIGHT" or "LEFT"), btn, (up and "TOP" or "BOTTOM") .. (right and "RIGHT" or "LEFT"), 0, 0)
+  if lootPop.SetClampedToScreen then lootPop:SetClampedToScreen(true) end
   lootPop:Show()
   return n
 end
@@ -1147,7 +1180,7 @@ local function syncTargets(d, c)
       t:ClearAllPoints(); t:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * fs, cy * fs)
       t:SetSize((bb:GetWidth() or 0) * fs, (bb:GetHeight() or 0) * fs)
       t:SetFrameStrata(frame:GetFrameStrata() or "MEDIUM"); t:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
-      local name = FLT.Name and FLT.Name(b.name) or b.name
+      local name = clientName(b)
       local macro = "/cleartarget\n/targetexact " .. tostring(name) .. ((b.rare and not RT.Killed(c, b)) and "\n/targetmarker 8" or "")
       if t.macro ~= macro then t.macro = macro; t:SetAttribute("macrotext1", macro) end
       local marks = not b.rare -- a rare only gets the skull (user 25.11.)

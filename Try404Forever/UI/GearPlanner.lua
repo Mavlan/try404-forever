@@ -1064,7 +1064,7 @@ function UI.CreateGearPlanner(parent)
   -- the specs take the weights of Pawn's scale with the same name
   -- small, bottom right above "Reset" (beta26, user 29.11.: "vielleicht unten rechts, da ist noch genug platz"; beta25 above the head slot)
   local pawnCb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, left, "UICheckButtonTemplate"))
-  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 38); pawnCb:Hide()
+  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 48); pawnCb:Hide() -- (48: the Gear Score line sits between it and Reset, 6.19.0-beta5)
   pawnCb.label = newText(pawnCb, "GameFontNormalSmall"); pawnCb.label:SetPoint("RIGHT", pawnCb, "LEFT", -1, 0); pawnCb.label:SetText("Pawn")
   pawnCb:SetHitRectInsets(-30, 0, 0, 0) -- (the label counts as the switch too)
   pawnCb:SetScript("OnEnter", function(self)
@@ -1159,8 +1159,10 @@ function UI.CreateGearPlanner(parent)
   local altBadge = makeBadge(altBox, 34); altBadge:SetPoint("BOTTOMLEFT", altIcon, "BOTTOMLEFT", -6, -6)
   local altNote = FLT.NewFS(altBox, nil, "OVERLAY", "GameFontHighlightSmall"); altNote:SetPoint("TOP", altIcon, "BOTTOM", 0, -12)
   altNote:SetWidth(200); altNote:SetJustifyH("CENTER"); altNote:SetTextColor(FLT.TextC(0.75, 0.73, 0.68))
+  local gsLabel -- the Gear Score line (below): of the character shown
   local function loadModel()
     local d = Who.Data and Who.Data()
+    if gsLabel then gsLabel.Refresh() end
     -- the model is only made see-through (beta6: shown again after being hidden it stayed empty)
     altBox:SetShown(d ~= nil)
     if d then
@@ -1200,8 +1202,20 @@ function UI.CreateGearPlanner(parent)
   local function stopDrag(self) self:SetScript("OnUpdate", nil) end
   model:SetScript("OnMouseUp", stopDrag); model:SetScript("OnHide", stopDrag)
   f.loadModel = loadModel
-  local reset = UI.GoldButton(left, L["Reset"], 60, 20, nil, 11); reset:SetPoint("BOTTOMRIGHT", -10, 10) -- in the frame's corner (user 16.10.)
+  local reset = UI.GoldButton(left, L["Reset"], 60, 20, nil, 11); reset:SetPoint("BOTTOMLEFT", 10, 10) -- in the frame's corner (user 16.10.); the left one since 6.19.0-beta7 (user 20.12.2026: "reset button nach links unten in die ecke", the Gear Score line has the right one)
   reset:SetScript("OnClick", loadModel)
+  -- Gear Score and average item level of what you wear, bottom right (6.19.0-beta5, user 19.12.2026; QoL "gearScore")
+  -- Another character planned for: HIS number, from his stored gear (beta9, user 20.12.2026: "wenn ich einen character wechsle in gear
+  -- planner, bleibt das gs und ilvl auf dem hauptcharacter stehen"); loadModel runs on every change of the character.
+  if FLT.GearScore then
+    gsLabel = FLT.GearScore.Label(left, function()
+      local d = Who.Data and Who.Data()
+      if d then return FLT.GearScore.Char(d, d.class) end
+      return FLT.GearScore.Player()
+    end)
+    gsLabel:SetPoint("BOTTOMRIGHT", -12, 27) -- (the same height as in the Gear Sets, user 20.12.2026)
+    left:HookScript("OnShow", gsLabel.Refresh); gsLabel.Refresh()
+  end
   reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Reset"]); GameTooltip:AddLine(L["Shows your own gear again. Right-click an item in the list to try it on, scroll on the character to zoom, drag it to turn it."], 1, 1, 1, true); GameTooltip:Show() end)
   reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.tryOn = function(id) if model.TryOn then pcall(model.TryOn, model, type(id) == "string" and id or ("item:" .. id)) end end

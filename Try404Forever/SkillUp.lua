@@ -360,6 +360,26 @@ function SU.Profit(prof, onlyKnown)
   return out
 end
 
+-- One recipe for the recipe details (6.19.0-beta10, user 20.12.2026: "bei details ... wieviel es 'to craft' kostet und 'Profit' also
+-- verkaufsgewinne - kosten zum herstellen. so macht das auctionator auch. ... nur verfuegbar ... wenn auctionator oder tsm werte
+-- verfuegbar sind"): the same numbers as the Profit page - the materials at the cheaper of buying them and making them with a recipe
+-- you know, the sale at the AH price minus the cut. Returns cost, sale (each nil when a price is missing); nothing without AH prices.
+function SU.RecipeMoney(prof, r)
+  if not (r and SU.HasAHPrices()) then return nil end
+  local list = FLT.PROFESSION_RECIPES and FLT.PROFESSION_RECIPES[prof]
+  if not list then return nil end
+  local p = FLT.GetProfessionState and FLT.GetProfessionState(prof) or { known = {} }
+  local fac = myFaction()
+  local avail = {}
+  for _, x in ipairs(list) do
+    if not (x.side and fac and x.side ~= fac) and (x.start or (p.known and p.known[x.s])) then avail[x] = true end
+  end
+  local cost = makeCoster(prof, list, avail, {})(r)
+  if cost and cost <= 0 then cost = nil end
+  local price = r.i and SU.AHPrice(r.i)
+  return cost, price and price * (r.c or 1) * (1 - SU.AH_CUT) or nil
+end
+
 -- What to buy for crafts of the Profit page (beta37, user 12.11.: "der hat jetzt direkt bolt of silk cloth gekauft. prueft
 -- die funktion ob normales silk cloth guenstiger ist?"): the same choice as the profit cost - a material that is cheaper to
 -- make (from the last SU.Profit search) is broken down into its own materials; the bags are taken off first, on every level.

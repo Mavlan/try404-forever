@@ -907,6 +907,9 @@ local redrawDue = false
 ev:SetScript("OnEvent", function(_, e, id, success)
   if e == "AUCTION_HOUSE_SHOW" then
     if not on() then if tab then tab:Hide() end return end
+    -- with a controller in use no tab (6.19.0-beta2, Discord oftiel 18.12.2026): a tab of ours in the auction house taints the game's
+    -- controller UI (focus of its menus, then "SetPreferredGamepadInteractTarget" blocked on Esc) - nothing changes for mouse players
+    if FLT.PadActive and FLT.PadActive() then if tab then tab:Hide() end return end
     FLT.SafeCall("AHTab", build)
     -- the tab one frame later, after Auctionator / TSM added theirs on this same event (so ours is the last); 1 s before
     -- (6.7.0, user 01.12. 17:31: "ja bitte kuerzer")

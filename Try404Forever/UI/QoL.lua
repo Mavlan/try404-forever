@@ -16,7 +16,7 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
-  bookAlertPopup = "6.18.0", -- Library Book alert as a popup again (beta5)
+  gearScore = "6.19.0", tipItemLevel = "6.19.0",
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -826,6 +826,8 @@ local function createQoLPanel(parent)
   c = category("tips", N"Tooltips", "Interface\\Icons\\INV_Misc_Spyglass_03", N"Extra lines in item and unit tooltips.")
   g = group(c, N"Items")
   check(g, N"Boss drops", N"Shows which dungeon boss drops an item.", nil, "bossDrops")
+  -- 6.19.0-beta9 (user 20.12.2026: "ilvl im tooltip ... separaten schalter ... standardmaessig aus")
+  check(g, N"Item level", N"Shows the item level of gear in its tooltip.", nil, "tipItemLevel")
   check(g, N"BiS lists", N"Shows for which classes and specs an item is BiS.", N"Every class and spec whose BiS list (chosen below) has the item among its first five: BiS, 2nd BiS ... 5th BiS, your class first. The lists are the ones of Armory > Gear Planner > BiS List.", "bisTip")
   choice(g, N"BiS list", N"Which BiS list the tooltips show.", N"Only \"Pre Raid\" for now; more lists follow when the BiS lists get them.", "bisTipList", Q.BIS_TIP_LISTS, "bisTip", 24)
   -- 6.11.0-beta3 (user 06.12.2026: "show only my class / show only my spec - nur eins der beiden kann aktiv sein. beide aus standard"):
@@ -924,6 +926,8 @@ local function createQoLPanel(parent)
   -- 6.14.0-beta3 (user 09.12.2026: "ja mit option, standardmaessig an")
   check(g, N"Shift + right-click adds to the gear set", N"Shift + right-click gear in your bags: add it to the set you wear and equip it.", N"Asks first. The item goes into the gear set you wear (or the one you equipped last) and is put on; rings and trinkets take an empty slot of the set or replace the one with the lower item level. Not in combat.", "gearSetQuick", 24)
   check(g, N"Arrow color by armor type", N"Yellow arrow for upgrades in a lighter armor type.", N"The green arrow stays for upgrades in the best armor type of your class. Upgrades in a lighter type get a yellow arrow: warriors and paladins wear plate from level 40 (mail before), hunters and shamans mail from 40 (leather before), rogues and druids leather. Cloaks, jewelry, shields and weapons are not affected. Needs \"Gear Value\".", "arrowTiers", 24)
+  -- 6.19.0-beta5 (user 19.12.2026: "Sollte ueber qol einschaltbar sein ... Standard ist an"; 20.12.2026: "gear score nach ganz unten setzen")
+  check(g, N"Gear Score", N"Shows your Gear Score and average item level.", N"At the bottom right of the character window, the Gear Planner and the Gear Sets, and for every character in Armory > Characters. It is the number known from the Gear Score addons: item level, quality and slot of every item worn.", "gearScore")
   g = gItems
   check(g, N"Short green stats", N"Long \"Equip:\" lines as short stats, e.g. \"+1% Hit\".", N"\"Equip: Improves your chance to hit by 1%.\" becomes \"+1% Hit\", spell damage and healing get a line each, and \"Enchanted:\" lines put the number first. Lines it does not know stay as they are. Hover the item again after switching.", "shortStats")
   check(g, N"Hide \"appearance not collected\"", N"No more blue \"You haven't collected this appearance\" line on items.", N"Also hides \"You've collected this appearance, but not from this item\". Hover the item again after switching.", "hideAppearance")
@@ -1437,6 +1441,10 @@ local function createQoLPanel(parent)
   for _, t in ipairs(tools) do
     local get = t.get or function() return Q.Get(t.mainKey) and true or false end
     toolsCat.checks[#toolsCat.checks + 1] = get
+    -- a new option inside a tool marks "Tools" in the side list and the tool's tile as well (user 20.12.2026: "wir hatten auch gesagt
+    -- dass Ausrufezeichen dann in der liste anzeigen, also auch bei Tools und in diesem Fall auch bei Gear Value"): the options of a
+    -- tool note it on the tool (g.cat = the tool), which nobody read
+    if t.new then toolsCat.new = true end
     local col = TILE_COLOR[t.key] or { 0.9, 0.7, 0.3 }
     local b = CreateFrame("Button", nil, child); b:SetSize(TILE_W, TILE_H); b:Hide()
     b.card = UI.Card(b, b, 8, { col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 0.95 }, { FLT.SkinC(0.070, 0.064, 0.058, 0.96) })
@@ -1449,6 +1457,7 @@ local function createQoLPanel(parent)
     hl:SetColorTexture(col[1], col[2], col[3], 0.10)
     local frame = CreateFrame("Frame", nil, b); frame:SetSize(46, 46); frame:SetPoint("LEFT", 16, 0)
     UI.Card(frame, frame, 6, { 0.85, 0.68, 0.32, 1 }, { 0, 0, 0, 1 }, "BACKGROUND", 0)
+    if t.new then local nm = UI.NewMark(b, L["New options in this group."]); nm:SetPoint("TOPRIGHT", -8, -8); b.newMark = nm end
     local icon = frame:CreateTexture(nil, "ARTWORK"); icon:SetPoint("TOPLEFT", 3, -3); icon:SetPoint("BOTTOMRIGHT", -3, 3)
     FLT.SetTex(icon, t.icon); icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     -- the switch sits in the bottom right corner, the name gets the whole width (6.9.0-beta4, user 03.12.: "Dungeon trac..." was cut)

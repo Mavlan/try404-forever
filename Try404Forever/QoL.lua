@@ -35,6 +35,7 @@ local DEFAULTS = {
   bisTip = true, bisTipList = "preraid",
   gearSetSpec = true, bisTipClass = false, bisTipSpec = false,
   gearSetQuick = true,
+  gearScore = true, tipItemLevel = false,
   hideAppearance = false, -- hide "You haven't collected this appearance" in item tooltips: off (user 01.11.)
   questSellCoin = false, -- gold coin on the quest reward with the best sell price: on (user 02.11.)
   infoBarScale = 100, -- info bar size in % (6.2.2, slider; 100 = as before)
@@ -1859,6 +1860,11 @@ do
     -- known duration the new end time counts, so the card still comes when it runs low in the fight
     renewed[n] = now(); snoozed[n] = nil
     buffExp[n] = buffDur[n] and (now() + buffDur[n]) or nil
+    -- its rivals are gone now (6.19.0-beta2, Discord r1dic 19.12.2026: in a battleground Mage Armor cast -> "Frost Armor missing"):
+    -- where the game keeps the buffs unreadable (battlegrounds, combat) the old armor's remembered time made it due
+    for _, r in ipairs(rivals(n) or {}) do
+      if r ~= n then buffExp[r] = nil; buffSeen[r] = nil; wasDue[r] = nil end
+    end
     checkBuffs()
   end
   function QoL.BuffCombatStart()
@@ -3092,6 +3098,11 @@ local function addItemLines(tt, link)
     pcall(QoL.DisenchantLine, tt, id)
   end
   if QoL.Get("deMats") then pcall(QoL.DisenchantMatLines, tt, id) end
+  -- item level of gear (6.19.0-beta9, user 20.12.2026: "ilvl im tooltip ... mit einem separaten schalter in qol ... standardmaessig aus")
+  if QoL.Get("tipItemLevel") and FLT.GearScore then
+    local lv = FLT.GearScore.ItemLevel(link)
+    if lv and lv > 0 then tt:AddLine(string.format(L["Item Level %d"], lv), 1, 0.82, 0) end
+  end
   if QoL.Get("bossDrops") then
     local drops = bossDrops(id)
     if drops then tt:AddLine(L["Drops from:"] .. " " .. nameList(drops, 2), 0.95, 0.80, 0.45, true) end
@@ -3311,7 +3322,7 @@ local function setupTooltips()
     pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tt) pcall(addTargetLine, tt); pcall(addQuestLines, tt) end)
   end
   local function handler(tt)
-    if not (QoL.Get("bossDrops") or QoL.Get("recipeTip") or QoL.Get("gearValue") or QoL.Get("deValue") or QoL.Get("bisTip") or QoL.Get("deMats")) then return end
+    if not (QoL.Get("bossDrops") or QoL.Get("recipeTip") or QoL.Get("gearValue") or QoL.Get("deValue") or QoL.Get("bisTip") or QoL.Get("deMats") or QoL.Get("tipItemLevel")) then return end
     if not tt or not tt.GetItem then return end
     local _, link = tt:GetItem()
     addItemLines(tt, link)
@@ -3735,6 +3746,9 @@ local TOOLS = {
 }
 local function isTool(id, link)
   if TOOLS[id] then return true end
+  -- every tool a recipe needs and every campsite station item (6.19.0-beta2, Discord v.rashkovsky 18.12.2026: the Keen Skinning Knife,
+  -- a weapon that is also a skinning tool, was suggested): Data/ProfessionTools.lua TOOL_ITEMS / STATION_ITEM
+  if FLT.SkillUp and FLT.SkillUp.IsToolItem and id and FLT.SkillUp.IsToolItem(id) then return true end
   -- any other fishing pole (weapon class 2, subclass 20) in every language (6.2.0: before by the English name)
   local classID, subID
   pcall(function()
@@ -3744,6 +3758,7 @@ local function isTool(id, link)
   return classID == 2 and subID == 20
 end
 
+QoL._isTool = isTool -- (tests)
 local function neverList()
   local d = db(); if not d then return {} end
   d.bagsNever = d.bagsNever or {}
