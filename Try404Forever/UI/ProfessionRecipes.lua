@@ -102,6 +102,21 @@ local function reagentText(r)
 end
 FLT._reagentText = reagentText -- tests
 local function NM(s) return FLT.Name and FLT.Name(s) or s end -- NPC / object / item names (6.2.0 step 2b)
+-- "Timbermaw Hold - Revered": the reputation a recipe item asks for (FLT.RECIPE_REP from the client's item data: faction,
+-- standing 4 friendly ... 7 exalted), in the game's own words; nil without one (6.12.0-beta14)
+local function repText(item)
+  local need = item and FLT.RECIPE_REP and FLT.RECIPE_REP[item]
+  if not need then return nil end
+  local name
+  if GetFactionInfoByID then name = GetFactionInfoByID(need[1]) end
+  if not name and type(C_Reputation) == "table" and C_Reputation.GetFactionDataByID then
+    local d = C_Reputation.GetFactionDataByID(need[1]); name = d and d.name
+  end
+  if type(name) ~= "string" or name == "" then return nil end
+  local st = _G["FACTION_STANDING_LABEL" .. (need[2] + 1)]
+  return name .. (type(st) == "string" and (" - " .. st) or "")
+end
+FLT.RecipeRepText = repText -- (MapRecipes.lua)
 local function DN(s) return FLT.DungeonName and FLT.DungeonName(s) or s end
 local function profDB(prof)
   if type(OneForAllCharDB) ~= "table" then return {known = {}} end
@@ -595,10 +610,9 @@ end
 
 -- Recipes a dungeon boss drops: Data\Professions\BossDrops.lua (Wowhead
 -- Forever drop data) plus the drop sources stored with the recipes.
-local bossIndex
+local bossIndex, byItem
 local function buildBossIndex()
-  bossIndex = {}
-  local byItem = {}
+  bossIndex, byItem = {}, {}
   for prof, list in pairs(FLT.PROFESSION_RECIPES or {}) do
     for _, r in ipairs(list) do
       if r.ri and not byItem[r.ri] then byItem[r.ri] = {prof = prof, r = r} end
@@ -624,6 +638,11 @@ function FLT.GetBossRecipes(npcID)
   if not npcID then return nil end
   if not bossIndex then buildBossIndex() end
   return bossIndex[npcID]
+end
+-- the recipe a pattern / plans / ... item teaches: { prof, r } like GetBossRecipes' entries, or nil (UI/AllBossLoot.lua)
+function FLT.RecipeOfItem(id)
+  if not bossIndex then buildBossIndex() end
+  return id and byItem[id] or nil
 end
 -- yellow / green / blue state of a recipe for other modules
 function FLT.RecipeKnowState(prof, r)
@@ -786,10 +805,6 @@ function UI.CreateRecipeBrowser(parent)
         t:SetWidth(t:GetStringWidth() or 200); t:SetJustifyH("RIGHT"); f.otherLegend = t
       end
       local ic = UI.Mark(f, 14, spec[3], unpack(spec[2])); ic:SetPoint("RIGHT", t, "LEFT", -4, 0)
-      if spec[3] == M.alt and spec[2] == K.alt then
-        local nm = UI.NewMark(f, string.format(L["New in OneForAll %s."], "6.20.0")); nm:SetPoint("RIGHT", ic, "LEFT", -1, 0)
-        lx = lx - 12
-      end
       legendFirst = ic -- the last one created is the left-most ("I know it")
       lx = lx - (t:GetStringWidth() or 60) - 34
     end

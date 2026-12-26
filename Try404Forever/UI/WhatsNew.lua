@@ -18,16 +18,16 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.12 (user 19.11.): Guild Games with special thanks to Gaelda, Ritter Roulade and Deaders, and "Smaller changes"
 -- (Skill-Up changes, low level quests, walking routes) - shown automatically once.
 -- 6.2.13 (user 21.11.): BiS List, Cheap Upgrades with the Cheap Upgrade Scan, the new stat weights - shown automatically once.
-local NEWS_ID = "6.20.0.1"
+local NEWS_ID = "6.21.0.1"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
-  { icon="Interface\\Icons\\INV_Chest_Plate16", title=N"Gear Score and spec of players", lines={N"Hover over another player out of combat and within inspect range to see Gear Score, average item level and talents. The first lookup can take a moment."} },
-  { icon="Interface\\Icons\\INV_Misc_Book_09", title=N"Recipes of your other characters", lines={N"Open the profession window on each character. Use My alts to find recipes known by characters on the same realm and faction."} },
-  { icon="Interface\\Icons\\INV_Misc_Bag_10", title=N"Bags and flight times", lines={N"Set items to suggest first when bags fill up. Flight routes now show your last recorded travel time."} },
+  { icon="Interface\\Icons\\INV_Misc_Bag_10", title=N"All bosses", lines={N"Open Bosses & Loot and select All bosses to see the entire loot list, with wishlist items and upgrades first."} },
+  { icon="Interface\\Icons\\INV_Misc_Book_09", title=N"Recipe vendors and quest icons", lines={N"Enable missing recipe vendors on the world map. Shift + right-click a yellow quest icon to hide it."} },
+  { icon="Interface\\Icons\\INV_Chest_Plate16", title=N"Wishlist cleanup", lines={N"Newly acquired items leave the wishlist automatically. You can turn this off in Quality of Life."} },
 }
 
 local frame

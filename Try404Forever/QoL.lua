@@ -37,6 +37,7 @@ local DEFAULTS = {
   gearSetQuick = true,
   gearScore = true, tipItemLevel = false,
   tipSpec = true, tipGearScore = true,
+  gsNearby = false,
   hideAppearance = false, -- hide "You haven't collected this appearance" in item tooltips: off (user 01.11.)
   questSellCoin = false, -- gold coin on the quest reward with the best sell price: on (user 02.11.)
   infoBarScale = 100, -- info bar size in % (6.2.2, slider; 100 = as before)
@@ -63,6 +64,7 @@ local DEFAULTS = {
   mapBooks = false, -- Library Books on the world map: on (user 23.10.)
   mapButton = false, -- OneForAll button on the world map: on (user 01.11.)
   petAlertLower = false, -- include missing lower pet ability ranks
+  lmRecipes = false, recipeAlert = false, wishClean = true, tipPetTeach = false, fishWarn = false, growlWarn = false,
   questMarkPos = "right", -- quest marks on nameplates: the switch is off, the mark right of the bar (user 01.11.)
   tipMouseNoCombat = false, tipMouseNoFade = false, -- Tooltip at the mouse: "Not in combat" / "Don't fade" both off (user 03.12.)
   questMarkOwn = false, -- quest marks: only my own objectives in a group (6.8.0-beta18, user 03.12.: "einen schalter"); off = party members' too, as before
@@ -3424,10 +3426,10 @@ local function setupTooltips()
   pcall(QoL.SetupTipMouse)
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-      if tt == GameTooltip then pcall(addTargetLine, tt); pcall(addQuestLines, tt); pcall(QoL.GearScoreTip, tt) end
+      if tt == GameTooltip then pcall(addTargetLine, tt); pcall(addQuestLines, tt); pcall(QoL.GearScoreTip, tt); if FLT.PetTeachTip then pcall(FLT.PetTeachTip, tt) end end
     end)
   elseif GameTooltip and GameTooltip.HookScript then
-    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tt) pcall(addTargetLine, tt); pcall(addQuestLines, tt); pcall(QoL.GearScoreTip, tt) end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tt) pcall(addTargetLine, tt); pcall(addQuestLines, tt); pcall(QoL.GearScoreTip, tt); if FLT.PetTeachTip then pcall(FLT.PetTeachTip, tt) end end)
   end
   local function handler(tt)
     if not (QoL.Get("bossDrops") or QoL.Get("recipeTip") or QoL.Get("gearValue") or QoL.Get("deValue") or QoL.Get("bisTip") or QoL.Get("deMats") or QoL.Get("tipItemLevel")) then return end
