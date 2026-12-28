@@ -1243,12 +1243,17 @@ local function createQoLPanel(parent)
     nameBox:SetScript("OnEditFocusLost", paintHint)
     paintHint()
     r:SetScript("OnClick", function() nameBox:SetFocus() end)
-    -- the watched buffs: a click on one removes it
-    local lr = row(g, N"Watched buffs", N"Click a buff in the list to remove it.", nil, 24)
-    local b, arrow = dropButton(lr, 200)
+    -- the watched buffs: a small window with one row per buff - where it reminds you (6.10.0-beta15, user 06.12.2026: "pro buff vier
+    -- schalter": world / dungeon / raid / PvP) and an X to remove it. Before: a list where a click removed the buff.
+    local lr = row(g, N"Watched buffs", N"Open the list: remove a buff or choose where it reminds you.", nil, 24)
+    local b = button(lr, N"None yet", 200, nil, function() end)
+    local win
+    local PLACES = { { 1, N"World" }, { 2, N"Dungeon" }, { 4, N"Raid" }, { 8, N"PvP" } }
+    local MAXROWS = 18
     local function show()
       local n = #Q.GetBuffReminders()
       b:SetLabel(n == 0 and L["None yet"] or (n == 1 and L["1 buff"] or string.format(L["%d buffs"], n)))
+      if win and win:IsShown() then win.fill() end
     end
     local function buildWin()
       win = CreateFrame("Frame", "OneForAllBuffList", UIParent); win:SetSize(740, 120); win:SetPoint("CENTER", 0, 60)
