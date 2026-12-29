@@ -18,15 +18,14 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.12 (user 19.11.): Guild Games with special thanks to Gaelda, Ritter Roulade and Deaders, and "Smaller changes"
 -- (Skill-Up changes, low level quests, walking routes) - shown automatically once.
 -- 6.2.13 (user 21.11.): BiS List, Cheap Upgrades with the Cheap Upgrade Scan, the new stat weights - shown automatically once.
-local NEWS_ID = "6.22.0.1"
+local NEWS_ID = "6.23.0.1"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
-  { title=N"T0.5 quests", lines={N"Browse the full upgrade chain, remaining materials and costs in Armory."} },
-  { title=N"Quest preparation checked for every dungeon", lines={N"See updated quest chains and optional steps for summoned bosses."} },
+  { title=N"Gear sets and quest items", lines={N"Choose gear sets for talents and activities. The bags helper can highlight leftover quest items."} },
 }
 
 local frame
