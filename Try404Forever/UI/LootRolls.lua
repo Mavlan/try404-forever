@@ -430,7 +430,7 @@ function LR.Attach(f)
   panel = CreateFrame("Frame", nil, f); panel._ofaNoBG = true; panel.owner = f
   panel.bg = UI.UnmarkBG(UI.FramedPanel(panel))
   panel:SetSize(W, math.max(90, math.min(500, tonumber(cfg().rollsH) or 200)))
-  panel:SetFrameStrata("DIALOG"); panel:EnableMouse(true); panel:SetResizable(true)
+  panel:SetFrameLevel((f:GetFrameLevel() or 1) + 30); panel:EnableMouse(true); panel:SetResizable(true)
   if panel.SetResizeBounds then panel:SetResizeBounds(W, 90, W, 500) end
   local title = FLT.NewFS(panel, nil, "OVERLAY", "GameFontNormal"); title:SetPoint("TOPLEFT", 10, -8); title:SetText(L["Loot rolls"])
   local sf = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate"))

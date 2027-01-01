@@ -28,12 +28,8 @@ function UI.CreateDungeonMap(parent)
   local wm = UI.GoldButton(f, L["World map"], 90, 20, nil, 11); wm:SetPoint("RIGHT", fit, "LEFT", -6, 0)
   wm:SetScript("OnClick", function()
     if UI.IsWindowShown and UI.IsWindowShown() then FLT:ToggleUI() end
-    -- OpenMap renders in Blizzard's world map window. Open that host normally
-    -- so OpenMap can display its stitched view using the player's settings.
     if WorldMapFrame and WorldMapFrame:IsShown() then return end
-    if ToggleWorldMap then ToggleWorldMap()
-    elseif WorldMapFrame and ShowUIPanel then ShowUIPanel(WorldMapFrame)
-    elseif WorldMapFrame then WorldMapFrame:Show() end
+    FLT.ToggleMap() -- (MapWatch.lua)
   end)
   local note = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); note:SetPoint("TOPLEFT", vp, "TOPLEFT", 10, -8)
   note:SetTextColor(0.75, 0.72, 0.66)
@@ -591,7 +587,7 @@ function FLT.ToggleDungeonMap(test, prepared)
   if not d and test and FLT.DUNGEONS and FLT.DUNGEON_MAPS then
     for _, x in ipairs(FLT.DUNGEONS) do if FLT.DUNGEON_MAPS[x.name] then d = x; break end end
   end
-  if not d then if ToggleWorldMap then ToggleWorldMap() end return end
+  if not d then FLT.ToggleMap() return end
   -- 6.2.12-beta6 (Discord 18.11.: "script ran too long" on M in a dungeon): window, page and map one frame after the other
   if not prepared and UI.PrepareWindow then
     UI.PrepareWindow("dungeons", function() FLT.SafeCall("DungeonMapKey", FLT.ToggleDungeonMap, test, true) end)
